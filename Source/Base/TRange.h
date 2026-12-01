@@ -45,6 +45,15 @@ template <typename T> struct TRange {
 									// Before
 									return *this;
 							}
+		OV<TRange<T> >	intersecting(const TRange<T>& range) const
+							{
+								// Setup
+								T	start = std::max<T>(mStart, range.mStart);
+								T	end = std::min<T>(getEnd(), range.getEnd());
+
+								return (start < end) ?
+										OV<TRange<T> >(TRange<T>(start, end - start)) : OV<TRange<T> >();
+							}
 		OV<TRange<T> >	removing(const TRange<T>& range) const
 							{
 								// Check situation

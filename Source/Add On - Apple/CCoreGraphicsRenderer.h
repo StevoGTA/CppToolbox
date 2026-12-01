@@ -26,6 +26,9 @@ class CCoreGraphicsRenderer : public C2DRenderer {
 					void		setFillColor(const CColor& color);
 					void		setStrokeColor(const CColor& color);
 
+					void		beginClip(const S2DRectF32& rect);
+					void		endClip();
+
 					void		strokeLine(const S2DPointF32& startPoint, const S2DPointF32& endPoint,
 										bool antiAlias = true, Float32 lineWidth = 1.0) const;
 					void		strokeLines(const TBuffer<S2DPointF32>& points, bool antiAlias = true,
