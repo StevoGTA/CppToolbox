@@ -5,10 +5,10 @@
 #include "CDeferredNotificationCenter.h"
 
 #include "ConcurrencyPrimitives.h"
-#include "CThread.h"
 
 #if defined(TARGET_OS_IOS) || defined(TARGET_OS_MACOS) || defined(TARGET_OS_TVOS)
 	#include <dispatch/dispatch.h>
+	#include <pthread.h>
 #elif defined(TARGET_OS_WINDOWS)
 	#include "winrt\Microsoft.UI.Dispatching.h"
 
@@ -42,8 +42,7 @@ class CDeferredNotificationCenter::Internals {
 				Internals(CDeferredNotificationCenter& deferredNotificationCenter,
 						const DispatcherQueue& dispatcherQueue) :
 #endif
-					mQueueArmed(false), mDeferredNotificationCenter(deferredNotificationCenter),
-							mUIThreadRef(CThread::getCurrentRef())
+					mQueueArmed(false), mDeferredNotificationCenter(deferredNotificationCenter)
 #if defined(TARGET_OS_WINDOWS)
 							, mDispatcherQueue(dispatcherQueue)
 #endif
@@ -54,7 +53,12 @@ class CDeferredNotificationCenter::Internals {
 		void	post(const Info& info)
 					{
 						// Check if on UI thread
-						if (CThread::getCurrentRef() == mUIThreadRef)
+#if defined(TARGET_OS_IOS) || defined(TARGET_OS_MACOS) || defined(TARGET_OS_TVOS)
+						bool	isOnUIThread = ::pthread_main_np() != 0;
+#elif defined(TARGET_OS_WINDOWS)
+						bool	isOnUIThread = mDispatcherQueue.HasThreadAccess();
+#endif
+						if (isOnUIThread)
 							// On UI thread
 							send(info);
 						else {
@@ -123,7 +127,6 @@ class CDeferredNotificationCenter::Internals {
 				bool							mQueueArmed;
 				CDeferredNotificationCenter&	mDeferredNotificationCenter;
 				CLock							mLock;
-				CThread::Ref					mUIThreadRef;
 				TNArray<Info>					mInfos;
 
 #if defined(TARGET_OS_WINDOWS)
