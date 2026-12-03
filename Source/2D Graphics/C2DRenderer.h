@@ -74,6 +74,9 @@ class C2DRenderer {
 		virtual	void		setFillColor(const CColor& color) = 0;
 		virtual	void		setStrokeColor(const CColor& color) = 0;
 
+		virtual	void		beginClip(const S2DRectF32& rect) = 0;
+		virtual	void		endClip() = 0;
+
 		virtual	void		strokeLine(const S2DPointF32& startPoint, const S2DPointF32& endPoint,
 									bool antiAlias = true, Float32 lineWidth = 1.0) const = 0;
 		virtual	void		strokeLines(const TBuffer<S2DPointF32>& points, bool antiAlias = true,

@@ -138,6 +138,23 @@ void CCoreGraphicsRenderer::setStrokeColor(const CColor& color)
 			rgbValues.getAlpha());
 }
 
+//----------------------------------------------------------------------------------------------------------------------
+void CCoreGraphicsRenderer::beginClip(const S2DRectF32& rect)
+//----------------------------------------------------------------------------------------------------------------------
+{
+	// Clip
+	::CGContextSaveGState(mInternals->mContextRef);
+	::CGContextClipToRect(mInternals->mContextRef, CCoreGraphics::cgRectFor(rect));
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+void CCoreGraphicsRenderer::endClip()
+//----------------------------------------------------------------------------------------------------------------------
+{
+	// Unclip
+	::CGContextRestoreGState(mInternals->mContextRef);
+}
+
 // MARK: T2DRenderer methods
 
 //----------------------------------------------------------------------------------------------------------------------
