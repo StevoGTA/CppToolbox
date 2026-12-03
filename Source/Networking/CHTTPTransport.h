@@ -74,12 +74,21 @@ class CHTTPTransport {
 	public:
 		typedef	void	(*CompletionProc)(const TVResult<SHTTPEndpointResponse>& response, void* userData);
 
+	// Classes
+	private:
+		class Internals;
+
 	// Methods
 	public:
-						// Lifecycle methods
-		virtual			~CHTTPTransport() {}
+				// Lifecycle methods
+				CHTTPTransport();
+				~CHTTPTransport();
 
-						// Instance methods
-		virtual	UInt32	getMaximumConcurrentRequests() const = 0;
-		virtual	I<Task>	perform(const Request& request, CompletionProc completionProc, void* userData) = 0;
+				// Instance methods
+		UInt32	getMaximumConcurrentRequests() const;
+		I<Task>	perform(const Request& request, CompletionProc completionProc, void* userData);
+
+	// Properties
+	private:
+		Internals*	mInternals;
 };
