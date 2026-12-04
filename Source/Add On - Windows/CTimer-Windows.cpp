@@ -5,92 +5,115 @@
 #include "CTimer.h"
 
 #undef Delete
+
 #include <Windows.h>
+
 #define Delete(x)	{ delete x; x = nil; }
+
+#include "winrt\Microsoft.UI.Dispatching.h"
+
+using namespace winrt::Microsoft::UI::Dispatching;
 
 //----------------------------------------------------------------------------------------------------------------------
 // MARK: CTimer::Internals
 class CTimer::Internals {
 	public:
-									Internals(CTimer& timer, UniversalTimeInterval interval, bool repeats,
-											CTimer::Proc proc, void* userData, CTimer::Options options) :
-										mTimer(timer), mInterval(interval), mRepeats(repeats), mProc(proc),
-												mUserData(userData), mOptions(options),
-												mTPTimer(::CreateThreadpoolTimer(timerProc, this, nullptr))
-										{}
+									Internals(CTimer& timer, UniversalTimeInterval interval, CTimer::Proc proc,
+											void* userData, CTimer::Options options) :
+										mTimer(timer), mInterval(interval), mProc(proc), mUserData(userData),
+												mIsActive(new bool(true)),
+												mDispatcherQueue(DispatcherQueue::GetForCurrentThread()),
+												mDispatcherQueueTimer(
+														(options & CTimer::kOptionsContinueThroughSleep) ?
+																DispatcherQueueTimer(nullptr) :
+																mDispatcherQueue.CreateTimer()),
+												mTPTimer(
+														(options & CTimer::kOptionsContinueThroughSleep) ?
+																::CreateThreadpoolTimer(timerProc, this, nullptr) :
+																nullptr)
+										{
+											// Check timer
+											if (mDispatcherQueueTimer) {
+												// Setup and start
+												mDispatcherQueueTimer.Interval(
+														std::chrono::duration_cast<winrt::Windows::Foundation::TimeSpan>(
+																std::chrono::duration<double>(interval)));
+												mDispatcherQueueTimer.IsRepeating(true);
+												mDispatcherQueueTimer.Tick(
+														[this](const DispatcherQueueTimer& dispatcherQueueTimer,
+																const winrt::Windows::Foundation::IInspectable& args){
+															// Call proc
+															mProc(mTimer, mUserData);
+														});
+												mDispatcherQueueTimer.Start();
+											} else
+												// Start
+												setTPTimer();
+										}
 									~Internals()
 										{
-											// Cancel and wait for any pending callbacks
-											::SetThreadpoolTimer(mTPTimer, NULL, 0, 0);
-											::WaitForThreadpoolTimerCallbacks(mTPTimer, TRUE);
+											// No more procs
+											*mIsActive = false;
 
-											// Close
-											::CloseThreadpoolTimer(mTPTimer);
-										}
-
-				void				resume()
-										{
-											// Check if is set
-											if (!::IsThreadpoolTimerSet(mTPTimer))
-												// Set the timer
-												set();
-										}
-				void				suspend()
-										{
-											// Check if is set
-											if (::IsThreadpoolTimerSet(mTPTimer))
-												// "Un-set"
+											// Check timer
+											if (mDispatcherQueueTimer)
+												// Stop
+												mDispatcherQueueTimer.Stop();
+											else {
+												// Cancel and wait for any pending callbacks
 												::SetThreadpoolTimer(mTPTimer, NULL, 0, 0);
+												::WaitForThreadpoolTimerCallbacks(mTPTimer, TRUE);
+
+												// Close
+												::CloseThreadpoolTimer(mTPTimer);
+											}
 										}
-				void				set()
+
+				void				setTPTimer()
 										{
 											// Setup
-											LONGLONG		interval100ns =
-																	(LONGLONG) (mInterval * 10.0 * 1000.0 * 1000.0);
-											ULARGE_INTEGER	dueTimeULI;
-											if (mOptions & CTimer::kOptionsWallClock) {
-												// Wall clock
-												FILETIME	currentFiletime;
-												::GetSystemTimeAsFileTime(&currentFiletime);
-												dueTimeULI.HighPart = currentFiletime.dwHighDateTime;
-												dueTimeULI.LowPart = currentFiletime.dwLowDateTime;
-												dueTimeULI.QuadPart += (ULONGLONG) interval100ns;
-											} else
-												// Relative
-												dueTimeULI.QuadPart = (ULONGLONG) -interval100ns;
+											FILETIME	currentFiletime;
+											::GetSystemTimeAsFileTime(&currentFiletime);
 
-											FILETIME	filetime;
-											filetime.dwHighDateTime = dueTimeULI.HighPart;
-											filetime.dwLowDateTime = dueTimeULI.LowPart;
+											ULARGE_INTEGER	dueTimeULI;
+											dueTimeULI.HighPart = currentFiletime.dwHighDateTime;
+											dueTimeULI.LowPart = currentFiletime.dwLowDateTime;
+											dueTimeULI.QuadPart += (ULONGLONG) (mInterval * 10.0 * 1000.0 * 1000.0);
+
+											FILETIME	dueFiletime;
+											dueFiletime.dwHighDateTime = dueTimeULI.HighPart;
+											dueFiletime.dwLowDateTime = dueTimeULI.LowPart;
 
 											// Set the timer
-											::SetThreadpoolTimer(mTPTimer, &filetime,
-													(mRepeats && !(mOptions & CTimer::kOptionsWallClock)) ?
-															(DWORD) (mInterval * 1000.0) : 0,
-													0);
+											::SetThreadpoolTimer(mTPTimer, &dueFiletime, 0, 0);
 										}
 
 		static	VOID	CALLBACK	timerProc(PTP_CALLBACK_INSTANCE callbackInstance, PVOID userData, PTP_TIMER timer)
 										{
 											// Setup
-											Internals&	internals = *((Internals*) userData);
+											Internals*	internals = (Internals*) userData;
+											I<bool>		isActive = internals->mIsActive;
 
-											// Call proc
-											internals.mProc(internals.mTimer, internals.mUserData);
+											// Call proc on the UI thread
+											internals->mDispatcherQueue.TryEnqueue([internals, isActive](){
+												// Check if still active
+												if (*isActive)
+													// Call proc
+													internals->mProc(internals->mTimer, internals->mUserData);
+											});
 
-											// Check if wall clock repeats
-											if (internals.mRepeats && (internals.mOptions & CTimer::kOptionsWallClock))
-												// Set the next
-												internals.set();
+											// Set the next
+											internals->setTPTimer();
 										}
 
 		CTimer&					mTimer;
 		UniversalTimeInterval	mInterval;
-		bool					mRepeats;
 		CTimer::Proc			mProc;
 		void*					mUserData;
-		CTimer::Options			mOptions;
 
+		I<bool>					mIsActive;
+		DispatcherQueue			mDispatcherQueue;
+		DispatcherQueueTimer	mDispatcherQueueTimer;
 		TP_TIMER*				mTPTimer;
 };
 
@@ -101,16 +124,10 @@ class CTimer::Internals {
 // MARK: Lifecycle methods
 
 //----------------------------------------------------------------------------------------------------------------------
-CTimer::CTimer(UniversalTimeInterval interval, Proc proc, void* userData, bool repeats, Options options)
+CTimer::CTimer(UniversalTimeInterval interval, Proc proc, void* userData, Options options)
 //----------------------------------------------------------------------------------------------------------------------
 {
-	// Setup
-	mInternals = new Internals(*this, interval, repeats, proc, userData, options);
-
-	// Check options
-	if (options & kOptionsAutoResume)
-		// Resume
-		resume();
+	mInternals = new Internals(*this, interval, proc, userData, options);
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -119,20 +136,4 @@ CTimer::~CTimer()
 {
 	// Cleanup
 	Delete(mInternals);
-}
-
-// MARK: Instance methods
-
-//----------------------------------------------------------------------------------------------------------------------
-void CTimer::resume()
-//----------------------------------------------------------------------------------------------------------------------
-{
-	mInternals->resume();
-}
-
-//----------------------------------------------------------------------------------------------------------------------
-void CTimer::suspend()
-//----------------------------------------------------------------------------------------------------------------------
-{
-	mInternals->suspend();
 }

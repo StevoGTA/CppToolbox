@@ -12,16 +12,13 @@
 class CTimer {
 	// Procs
 	public:
-		// On macOS, this proc will be called on the Main thread.
-		// On Windows, this proc will be called on a background thread.
 		typedef	void	(*Proc)(CTimer& timer, void* userData);
 
 	// Options:
 	public:
 		enum Options {
-			kOptionsNone		= 0,
-			kOptionsWallClock	= 1 << 0,
-			kOptionsAutoResume	= 1 << 1,
+			kOptionsNone					= 0,
+			kOptionsContinueThroughSleep	= 1 << 0,
 		};
 
 	// Classes
@@ -30,14 +27,9 @@ class CTimer {
 
 	// Methods
 	public:
-				// Lifecycle methods
-				CTimer(UniversalTimeInterval interval, Proc proc, void* userData, bool repeats = false,
-						Options options = kOptionsNone);
-				~CTimer();
-
-				// Instance methods
-		void	resume();
-		void	suspend();
+		// Lifecycle methods
+		CTimer(UniversalTimeInterval interval, Proc proc, void* userData, Options options = kOptionsNone);
+		~CTimer();
 
 	// Properties
 	private:
