@@ -13,26 +13,43 @@ class CTimer::Internals {
 	public:
 		Internals(CTimer& timer, UniversalTimeInterval interval, CTimer::Proc proc, void* userData,
 				CTimer::Options options) :
-			mDispatchSourceTimer(dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue()))
+			mRunLoopTimer(nil), mDispatchSourceTimer(nil)
 			{
-				// Setup
-				int64_t	intervalNanoseconds = (int64_t) (interval * NSEC_PER_SEC);
-				dispatch_source_set_timer(mDispatchSourceTimer,
-						(options & CTimer::kOptionsContinueThroughSleep) ?
-								dispatch_walltime(NULL, intervalNanoseconds) :
-								dispatch_time(DISPATCH_TIME_NOW, intervalNanoseconds),
-						(uint64_t) intervalNanoseconds, 0);
-				dispatch_source_set_event_handler(mDispatchSourceTimer, ^{ proc(timer, userData); });
-
-				// Start
-				dispatch_resume(mDispatchSourceTimer);
+				// Check options
+				if ((options & CTimer::kOptionsContinueThroughSleep) == 0) {
+					// Setup run loop timer
+					mRunLoopTimer =
+							::CFRunLoopTimerCreateWithHandler(kCFAllocatorDefault,
+									::CFAbsoluteTimeGetCurrent() + interval, interval, 0, 0,
+									^(CFRunLoopTimerRef runLoopTimer){ proc(timer, userData); });
+					::CFRunLoopAddTimer(::CFRunLoopGetMain(), mRunLoopTimer, kCFRunLoopCommonModes);
+				} else {
+					// Setup dispatch source timer
+					int64_t	intervalNanoseconds = (int64_t) (interval * NSEC_PER_SEC);
+					mDispatchSourceTimer =
+							dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+					dispatch_source_set_timer(mDispatchSourceTimer, dispatch_walltime(NULL, intervalNanoseconds),
+							(uint64_t) intervalNanoseconds, 0);
+					dispatch_source_set_event_handler(mDispatchSourceTimer, ^{ proc(timer, userData); });
+					dispatch_resume(mDispatchSourceTimer);
+				}
 			}
 		~Internals()
 			{
-				// Stop
-				dispatch_source_cancel(mDispatchSourceTimer);
+				// Check run loop timer
+				if (mRunLoopTimer != nil) {
+					// Stop
+					::CFRunLoopTimerInvalidate(mRunLoopTimer);
+					::CFRelease(mRunLoopTimer);
+				}
+
+				// Check dispatch source timer
+				if (mDispatchSourceTimer != nil)
+					// Stop
+					dispatch_source_cancel(mDispatchSourceTimer);
 			}
 
+		CFRunLoopTimerRef	mRunLoopTimer;
 		dispatch_source_t	mDispatchSourceTimer;
 };
 
