@@ -241,6 +241,10 @@ class CMediaPlayer : public TMediaDestination<CAudioPlayer, CVideoFrameStore> {
 													~CMediaPlayer();
 
 													// CMediaDestination methods
+						void						add(const I<CAudioDestination>& audioDestination,
+															UInt32 trackIndex)
+														{ CMediaDestination::add(audioDestination, trackIndex); }
+
 						void						add(const I<CVideoDestination>& videoDestination,
 															UInt32 trackIndex);
 

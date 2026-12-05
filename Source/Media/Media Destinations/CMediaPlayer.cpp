@@ -535,9 +535,10 @@ TVResult<I<CAudioPlayer> > CMediaPlayer::newAudioPlayer(const CString& identifie
 													new Internals::AudioPlayerMessageQueue(*mInternals));
 
 	// Create audio player
-	CAudioPlayer::Info	info((CAudioPlayer::Info::PositionUpdatedProc) Internals::audioPlayerPositionUpdated,
-								(CAudioPlayer::Info::EndOfDataProc) Internals::audioPlayerEndOfData,
-								(CAudioPlayer::Info::ErrorProc) Internals::audioPlayerError, &*audioPlayerMessageQueue);
+	CAudioPlayer::Info			info((CAudioPlayer::Info::PositionUpdatedProc) Internals::audioPlayerPositionUpdated,
+										(CAudioPlayer::Info::EndOfDataProc) Internals::audioPlayerEndOfData,
+										(CAudioPlayer::Info::ErrorProc) Internals::audioPlayerError,
+										&*audioPlayerMessageQueue);
 	TVResult<I<CAudioPlayer> >	audioPlayer = CAudioPlayer::create(identifier, info);
 	if (audioPlayer.hasValue()) {
 		// Keep message queue
