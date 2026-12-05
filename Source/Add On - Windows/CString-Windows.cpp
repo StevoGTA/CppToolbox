@@ -24,6 +24,8 @@ static	CDictionary	sLocalizationInfo;
 // MARK: Local proc declarations
 
 static	UINT	sGetCodePageForCStringEncoding(CString::Encoding encoding);
+static	void	sSetFromUTF32(std::basic_string<TCHAR>& string, const UTF32Char* chars, UInt64 charCount,
+						bool swapBytes);
 
 //----------------------------------------------------------------------------------------------------------------------
 //----------------------------------------------------------------------------------------------------------------------
@@ -107,7 +109,11 @@ CString::CString(const void* ptr, UInt64 byteCount, Encoding encoding) : CHashab
 					UTF16Char*	stringPtr = (UTF16Char*) &mString[0];
 			for (UInt32 i = 0; i < (byteCount / 2); i++)
 				stringPtr[i] = (UTF16Char) (((sourcePtr[i] & 0xFF00) >> 8) | ((sourcePtr[i] & 0x00FF) << 8));
-		} else {
+		} else if ((encoding == kEncodingUTF32LE) || (encoding == kEncodingUTF32BE))
+			// Convert from UTF-32
+			sSetFromUTF32(mString, (const UTF32Char*) ptr, byteCount / sizeof(UTF32Char),
+					encoding != kEncodingUTF32Native);
+		else {
 			// Resize
 			mString.resize(byteCount);
 
@@ -176,7 +182,11 @@ CString::CString(const TBuffer<const UInt8>& buffer, Encoding encoding)
 					UTF16Char*	stringPtr = (UTF16Char*) &mString[0];
 			for (UInt32 i = 0; i < (byteCount / 2); i++)
 				stringPtr[i] = (UTF16Char) (((sourcePtr[i] & 0xFF00) >> 8) | ((sourcePtr[i] & 0x00FF) << 8));
-		} else {
+		} else if ((encoding == kEncodingUTF32LE) || (encoding == kEncodingUTF32BE))
+			// Convert from UTF-32
+			sSetFromUTF32(mString, (const UTF32Char*) bytePtr, byteCount / sizeof(UTF32Char),
+					encoding != kEncodingUTF32Native);
+		else {
 			// Resize
 			mString.resize(byteCount);
 
@@ -194,18 +204,8 @@ CString::CString(const TBuffer<const UInt8>& buffer, Encoding encoding)
 CString::CString(const TBuffer<UTF32Char>& buffer) : CHashable()
 //----------------------------------------------------------------------------------------------------------------------
 {
-	// Check length
-	UInt32	charCount = (UInt32) buffer.getCount();
-	if (charCount > 0) {
-		// Setup string
-		mString.resize(charCount);
-
-		// Convert
-		int	count =
-					::MultiByteToWideChar(sGetCodePageForCStringEncoding(kEncodingUTF32Native), 0,
-							(const char*) *buffer, charCount, &mString[0], charCount);
-		AssertFailIf(count == 0);
-	}
+	// Convert from UTF-32
+	sSetFromUTF32(mString, *buffer, buffer.getCount(), false);
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -699,12 +699,28 @@ TBuffer<char> CString::getUTF8Chars() const
 TBuffer<UTF32Char> CString::getUTF32Chars() const
 //----------------------------------------------------------------------------------------------------------------------
 {
-	// Collect characters
-	TBuffer<UTF32Char>	buffer((UInt32) mString.length());
-	::WideCharToMultiByte(sGetCodePageForCStringEncoding(kEncodingUTF32Native), 0, mString.c_str(),
-			(int) mString.length(), (char*) *buffer, (int) mString.length() * 4, NULL, NULL);
+	// Setup
+	const	UTF16Char*			utf16Chars = (const UTF16Char*) mString.c_str();
+			UInt64				utf16CharCount = mString.length();
+			TBuffer<UTF32Char>	buffer(utf16CharCount);
+			UInt64				charCount = 0;
 
-	return buffer;
+	// Collect characters
+	for (UInt64 i = 0; i < utf16CharCount; i++) {
+		// Check for a surrogate pair
+		UTF16Char	utf16Char = utf16Chars[i];
+		if ((utf16Char >= 0xD800) && (utf16Char <= 0xDBFF) && ((i + 1) < utf16CharCount) &&
+				(utf16Chars[i + 1] >= 0xDC00) && (utf16Chars[i + 1] <= 0xDFFF)) {
+			// Surrogate pair
+			buffer[charCount++] =
+					0x10000 + (((UTF32Char) (utf16Char - 0xD800) << 10) | (UTF32Char) (utf16Chars[i + 1] - 0xDC00));
+			i++;
+		} else
+			// Single
+			buffer[charCount++] = utf16Char;
+	}
+
+	return TBuffer<UTF32Char>(buffer, charCount);
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -713,22 +729,52 @@ OV<CData> CString::getData(Encoding encoding, bool okToFail) const
 {
 	// Check length
 	int	length = (int) mString.length();
-	if (length > 0) {
-		// Setup
-		UINT	codePage = sGetCodePageForCStringEncoding((encoding == kEncodingUTF16) ? kEncodingUTF16LE : encoding);
-
-		// Convert
-		TBuffer<UInt8>	buffer((UInt32) length * 4);
-		int				count =
-								::WideCharToMultiByte(codePage, 0, mString.c_str(), length, (char*) *buffer, length * 4,
-										NULL, NULL);
-
-		return (encoding == kEncodingUTF16) ?
-				OV<CData>(CData((UInt8) 0xFF) + CData((UInt8) 0xFE) + CData(*buffer, count, false)) :
-				OV<CData>(CData(*buffer, count));
-	} else
+	if (length == 0)
 		// Empty
 		return OV<CData>(CData::mEmpty);
+
+	// Check encoding
+	switch (encoding) {
+		case kEncodingUTF16:
+			// UTF16
+			return OV<CData>(
+					CData((UInt8) 0xFF) + CData((UInt8) 0xFE) +
+							CData(mString.c_str(), (CData::ByteCount) length * sizeof(UTF16Char)));
+
+		case kEncodingUTF16LE:
+			// UTF16LE
+			return OV<CData>(CData(mString.c_str(), (CData::ByteCount) length * sizeof(UTF16Char)));
+
+		case kEncodingUTF16BE: {
+			// UTF16BE
+			TBuffer<UTF16Char>	buffer((UInt64) length);
+			::memcpy(*buffer, mString.c_str(), (size_t) length * sizeof(UTF16Char));
+			buffer.toggleEndianness();
+
+			return OV<CData>(CData(*buffer, buffer.getByteCount()));
+		}
+
+		case kEncodingUTF32LE:
+		case kEncodingUTF32BE: {
+			// UTF32
+			TBuffer<UTF32Char>	buffer = getUTF32Chars();
+			if (encoding != kEncodingUTF32Native)
+				// Swap
+				buffer.toggleEndianness();
+
+			return OV<CData>(CData(*buffer, buffer.getByteCount()));
+		}
+
+		default: {
+			// Convert
+			TBuffer<UInt8>	buffer((UInt32) length * 4);
+			int				count =
+									::WideCharToMultiByte(sGetCodePageForCStringEncoding(encoding), 0, mString.c_str(),
+											length, (char*) *buffer, length * 4, NULL, NULL);
+
+			return OV<CData>(CData(*buffer, count));
+		}
+	}
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -1196,5 +1242,35 @@ UINT sGetCodePageForCStringEncoding(CString::Encoding encoding)
 			AssertFailUnimplemented();
 
 			return 0;
+	}
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+void sSetFromUTF32(std::basic_string<TCHAR>& string, const UTF32Char* chars, UInt64 charCount, bool swapBytes)
+//----------------------------------------------------------------------------------------------------------------------
+{
+	// Setup
+	string.clear();
+	string.reserve((size_t) charCount);
+
+	// Iterate characters
+	for (UInt64 i = 0; i < charCount; i++) {
+		// Get character
+		UTF32Char	utf32Char = chars[i];
+		if (swapBytes)
+			// Swap
+			utf32Char =
+					((utf32Char & 0x000000FF) << 24) | ((utf32Char & 0x0000FF00) << 8) |
+							((utf32Char & 0x00FF0000) >> 8) | ((utf32Char & 0xFF000000) >> 24);
+
+		// Check range
+		if (utf32Char >= 0x10000) {
+			// Surrogate pair
+			utf32Char -= 0x10000;
+			string += (TCHAR) (0xD800 + (utf32Char >> 10));
+			string += (TCHAR) (0xDC00 + (utf32Char & 0x3FF));
+		} else
+			// Single
+			string += (TCHAR) utf32Char;
 	}
 }

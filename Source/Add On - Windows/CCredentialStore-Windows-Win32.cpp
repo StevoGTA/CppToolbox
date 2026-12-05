@@ -65,8 +65,12 @@ OV<CString> CCredentialStore::getString(const CString& key) const
 		// Not found
 		return OV<CString>();
 
-	// Compose string
-	CString	string(credential->CredentialBlob, credential->CredentialBlobSize, CString::kEncodingUTF16LE);
+	// Compose string - a credential with no data has no blob
+	CString	string =
+					(credential->CredentialBlobSize > 0) ?
+							CString(credential->CredentialBlob, credential->CredentialBlobSize,
+									CString::kEncodingUTF16LE) :
+							CString::mEmpty;
 	::CredFree(credential);
 
 	return OV<CString>(string);
