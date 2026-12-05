@@ -15,6 +15,7 @@
 #else
 	// C++/WinRT
 	#include <winrt/Windows.System.Diagnostics.h>
+	#include <winrt/Windows.System.Profile.h>
 
 	using namespace winrt::Windows::System::Diagnostics;
 #endif
@@ -35,7 +36,14 @@
 
 //----------------------------------------------------------------------------------------------------------------------
 //----------------------------------------------------------------------------------------------------------------------
-// MARK: CCoreServices methods
+// MARK: CCoreServices
+
+// MARK: Properties
+
+const	UInt32	CCoreServices::mWindows10FirstBuildNumber = 10240;
+const	UInt32	CCoreServices::mWindows11FirstBuildNumber = 22000;
+
+// MARK: Methods
 
 //----------------------------------------------------------------------------------------------------------------------
 UInt32 CCoreServices::getTotalProcessorCoresCount()
@@ -44,29 +52,6 @@ UInt32 CCoreServices::getTotalProcessorCoresCount()
 	// Setup
 	static	UInt32	sTotalProcessorCoresCount = 0;
 	if (sTotalProcessorCoresCount == 0) {
-		//// Create buffer
-		//SYSTEM_LOGICAL_PROCESSOR_INFORMATION*	buffer = NULL;
-		//DWORD									size = 0;
-		//GetLogicalProcessorInformation(buffer, &size);
-		//buffer = (SYSTEM_LOGICAL_PROCESSOR_INFORMATION*) malloc(size);
-
-		//// Get info
-		//if (GetLogicalProcessorInformation(buffer, &size) == 1) {
-		//	// Success
-		//	int										infoCount = size / sizeof(SYSTEM_LOGICAL_PROCESSOR_INFORMATION);
-		//	SYSTEM_LOGICAL_PROCESSOR_INFORMATION*	systemLogicalProcessorInformation = buffer;
-		//	for (int i = 0; i < infoCount; i++, systemLogicalProcessorInformation++) {
-		//		// Check relationship
-		//		if (systemLogicalProcessorInformation->Relationship == RelationProcessorCore) {
-		//			// Processor core
-		//			sTotalProcessorCoresCount += sCountSetBits(systemLogicalProcessorInformation->ProcessorMask);
-		//		}
-		//	}
-		//}
-
-		//// Cleanup
-		//free(buffer);
-
 		// Get sytem info
 		SYSTEM_INFO	systemInfo;
 		::GetSystemInfo(&systemInfo);
@@ -95,6 +80,37 @@ UInt64 CCoreServices::getPhysicalMemoryByteCount()
 #endif
 
 	return sPhysicalMemoryByteCount;
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+const SVersionInfo& CCoreServices::getSystemVersion()
+//----------------------------------------------------------------------------------------------------------------------
+{
+	static	SVersionInfo*	sVersionInfo = nil;
+
+	if (sVersionInfo == nil) {
+		// Get info - major, minor, build number and revision, 16 bits each
+#ifdef __cplusplus_winrt
+		// C++/CX
+		UInt64	deviceFamilyVersion =
+						::wcstoull(Windows::System::Profile::AnalyticsInfo::VersionInfo->DeviceFamilyVersion->Data(), NULL,
+								10);
+#else
+		// C++/WinRT
+		UInt64	deviceFamilyVersion =
+						::wcstoull(
+								winrt::Windows::System::Profile::AnalyticsInfo::VersionInfo().DeviceFamilyVersion()
+										.c_str(),
+								NULL, 10);
+#endif
+
+		sVersionInfo =
+				new SVersionInfo(CString(OSSTR("Windows")), (UInt8) ((deviceFamilyVersion >> 48) & 0xFFFF),
+						(UInt8) ((deviceFamilyVersion >> 32) & 0xFFFF), 0,
+						(UInt32) ((deviceFamilyVersion >> 16) & 0xFFFF));
+	}
+
+	return *sVersionInfo;
 }
 
 //----------------------------------------------------------------------------------------------------------------------
