@@ -767,48 +767,6 @@ void CAudioPlayer::setMediaSegment(const OV<SMedia::Segment>& mediaSegment)
 }
 
 //----------------------------------------------------------------------------------------------------------------------
-void CAudioPlayer::seek(UniversalTimeInterval timeInterval)
-//----------------------------------------------------------------------------------------------------------------------
-{
-	// Stop sending frames
-	mInternals->mImplementation->mOnFillBufferShouldSendFrames = false;
-	mInternals->mImplementation->waitForOnFillBufferToStopReadingQueue();
-
-	// Pause Reader Thread
-	mInternals->mImplementation->mAudioPlayerBufferThread->pause();
-
-	// Reset buffer
-	mInternals->mImplementation->mQueue->reset();
-
-	// Do super
-	CAudioDestination::seek(timeInterval);
-
-	// Update stuffs
-	mInternals->mImplementation->mIsSeeking = !mInternals->mImplementation->mIsPlaying;
-	mInternals->mImplementation->mLastSeekTimeInterval = timeInterval;
-	mInternals->mImplementation->mCurrentPlaybackTimeInterval = timeInterval;
-
-	mInternals->mImplementation->mOnFillBufferFrameIndex = 0;
-	mInternals->mImplementation->mOnFillBufferFrameCount =
-			!mInternals->mImplementation->mIsPlaying ?
-					(UInt32) ((UniversalTimeInterval) mInternals->mImplementation->mMixFormat->nSamplesPerSec *
-							CAudioPlayer::mPreviewDuration) :
-					~0;
-
-	// Resume
-	mInternals->mImplementation->mAudioPlayerBufferThread->resume();
-
-	// Send frames
-	mInternals->mImplementation->mOnFillBufferShouldSendFrames = true;
-
-	// Play if not already playing
-	mInternals->mImplementation->play();
-
-	// Notify playback position updated
-	mInternals->mImplementation->mInfo.positionUpdated(*this, timeInterval);
-}
-
-//----------------------------------------------------------------------------------------------------------------------
 TNumberArray<Float32> CAudioPlayer::setChannelGains(const TNumberArray<Float32>& channelGains)
 //----------------------------------------------------------------------------------------------------------------------
 {
@@ -918,6 +876,54 @@ bool CAudioPlayer::isPlaying() const
 //----------------------------------------------------------------------------------------------------------------------
 {
 	return mInternals->mImplementation->mIsPlaying;
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+void CAudioPlayer::seek(UniversalTimeInterval timeInterval, bool preview)
+//----------------------------------------------------------------------------------------------------------------------
+{
+	// Setup
+	bool	sendFrames = mInternals->mImplementation->mIsPlaying || preview;
+
+	// Stop sending frames
+	mInternals->mImplementation->mOnFillBufferShouldSendFrames = false;
+	mInternals->mImplementation->waitForOnFillBufferToStopReadingQueue();
+
+	// Pause Reader Thread
+	mInternals->mImplementation->mAudioPlayerBufferThread->pause();
+
+	// Reset buffer
+	mInternals->mImplementation->mQueue->reset();
+
+	// Do super
+	CAudioDestination::seek(timeInterval);
+
+	// Update stuffs
+	mInternals->mImplementation->mIsSeeking = !mInternals->mImplementation->mIsPlaying && preview;
+	mInternals->mImplementation->mLastSeekTimeInterval = timeInterval;
+	mInternals->mImplementation->mCurrentPlaybackTimeInterval = timeInterval;
+
+	mInternals->mImplementation->mOnFillBufferFrameIndex = 0;
+	mInternals->mImplementation->mOnFillBufferFrameCount =
+			mInternals->mImplementation->mIsSeeking ?
+					(UInt32) ((UniversalTimeInterval) mInternals->mImplementation->mMixFormat->nSamplesPerSec *
+							CAudioPlayer::mPreviewDuration) :
+					~0;
+
+	// Resume
+	mInternals->mImplementation->mAudioPlayerBufferThread->resume();
+
+	// Check if sending frames
+	if (sendFrames) {
+		// Send frames
+		mInternals->mImplementation->mOnFillBufferShouldSendFrames = true;
+
+		// Play if not already playing
+		mInternals->mImplementation->play();
+	}
+
+	// Notify playback position updated
+	mInternals->mImplementation->mInfo.positionUpdated(*this, timeInterval);
 }
 
 //----------------------------------------------------------------------------------------------------------------------

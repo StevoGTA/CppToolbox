@@ -580,57 +580,6 @@ void CAudioPlayer::setMediaSegment(const OV<SMedia::Segment>& mediaSegment)
 }
 
 //----------------------------------------------------------------------------------------------------------------------
-void CAudioPlayer::seek(UniversalTimeInterval timeInterval)
-//----------------------------------------------------------------------------------------------------------------------
-{
-	// Check if have audio engine index
-	if (!mInternals->mAudioEngineIndex.hasValue()) {
-		// Add player
-		mInternals->mAudioEngineIndex = CAudioEngine::mShared.addAudioPlayer(Internals::renderProc, mInternals);
-		if (!mInternals->mAudioEngineIndex.hasValue())
-			// No available slots
-			return;
-
-		CAudioEngine::mShared.setAudioPlayerGains(*mInternals->mAudioEngineIndex, mInternals->mGain,
-				mInternals->mChannelGains);
-	}
-
-	// Stop sending frames
-	mInternals->mRenderProcShouldSendFrames = false;
-	mInternals->waitForRenderProcToStopReadingQueue();
-
-	// Pause Reader Thread
-	mInternals->mBufferThread->pause();
-
-	// Reset buffer
-	mInternals->mQueue->reset();
-
-	// Seek
-	CAudioDestination::seek(timeInterval);
-
-	// Update stuffs
-	mInternals->mIsSeeking = !mInternals->mIsPlaying;
-	mInternals->mLastSeekTimeInterval = timeInterval;
-	mInternals->mCurrentPlaybackTimeInterval = timeInterval;
-
-	mInternals->mRenderProcFrameIndex = 0;
-	mInternals->mRenderProcFrameCount =
-			!mInternals->mIsPlaying ? (UInt32) (*mInternals->mSampleRate * CAudioPlayer::mPreviewDuration) : ~0;
-
-	// Resume
-	mInternals->mBufferThread->resume();
-
-	// Send frames
-	mInternals->mRenderProcShouldSendFrames = true;
-
-	// Start the engine if not already started
-	CAudioEngine::mShared.play();
-
-	// Notify playback position updated
-	mInternals->mInfo.positionUpdated(*this, timeInterval);
-}
-
-//----------------------------------------------------------------------------------------------------------------------
 TNumberArray<Float32> CAudioPlayer::setChannelGains(const TNumberArray<Float32>& channelGains)
 //----------------------------------------------------------------------------------------------------------------------
 {
@@ -762,6 +711,63 @@ bool CAudioPlayer::isPlaying() const
 //----------------------------------------------------------------------------------------------------------------------
 {
 	return mInternals->mIsPlaying;
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+void CAudioPlayer::seek(UniversalTimeInterval timeInterval, bool preview)
+//----------------------------------------------------------------------------------------------------------------------
+{
+	// Setup
+	bool	sendFrames = mInternals->mIsPlaying || preview;
+
+	// Check if sending frames and need audio engine index
+	if (sendFrames && !mInternals->mAudioEngineIndex.hasValue()) {
+		// Add player
+		mInternals->mAudioEngineIndex = CAudioEngine::mShared.addAudioPlayer(Internals::renderProc, mInternals);
+		if (!mInternals->mAudioEngineIndex.hasValue())
+			// No available slots
+			return;
+
+		CAudioEngine::mShared.setAudioPlayerGains(*mInternals->mAudioEngineIndex, mInternals->mGain,
+				mInternals->mChannelGains);
+	}
+
+	// Stop sending frames
+	mInternals->mRenderProcShouldSendFrames = false;
+	mInternals->waitForRenderProcToStopReadingQueue();
+
+	// Pause Reader Thread
+	mInternals->mBufferThread->pause();
+
+	// Reset buffer
+	mInternals->mQueue->reset();
+
+	// Seek
+	CAudioDestination::seek(timeInterval);
+
+	// Update stuffs
+	mInternals->mIsSeeking = !mInternals->mIsPlaying && preview;
+	mInternals->mLastSeekTimeInterval = timeInterval;
+	mInternals->mCurrentPlaybackTimeInterval = timeInterval;
+
+	mInternals->mRenderProcFrameIndex = 0;
+	mInternals->mRenderProcFrameCount =
+			mInternals->mIsSeeking ? (UInt32) (*mInternals->mSampleRate * CAudioPlayer::mPreviewDuration) : ~0;
+
+	// Resume
+	mInternals->mBufferThread->resume();
+
+	// Check if sending frames
+	if (sendFrames) {
+		// Send frames
+		mInternals->mRenderProcShouldSendFrames = true;
+
+		// Start the engine if not already started
+		CAudioEngine::mShared.play();
+	}
+
+	// Notify playback position updated
+	mInternals->mInfo.positionUpdated(*this, timeInterval);
 }
 
 //----------------------------------------------------------------------------------------------------------------------

@@ -25,9 +25,11 @@ template <typename T> struct TRange {
 		T				getEnd() const
 							{ return mStart + mLength; }
 
+		bool			contains(T position) const
+							{ return (position >= mStart) && (position < getEnd()); }
 		bool			contains(const TRange<T>& range) const
 							{ return (range.mStart >= mStart) && (range.getEnd() <= getEnd()); }
-		bool			overlaps(const TRange<T>& range) const
+		bool			intersects(const TRange<T>& range) const
 							{ return std::max<T>(mStart, range.mStart) < std::min<T>(getEnd(), range.getEnd()); }
 
 		TRange<T>		offset(T amount) const

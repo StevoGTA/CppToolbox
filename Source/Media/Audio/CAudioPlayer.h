@@ -100,7 +100,6 @@ class CAudioPlayer : public CAudioDestination {
 						TArray<CString>				getSetupDescription(const CString& indent);
 
 						void						setMediaSegment(const OV<SMedia::Segment>& mediaSegment);
-						void						seek(UniversalTimeInterval timeInterval);
 
 						TNumberArray<Float32>		setChannelGains(const TNumberArray<Float32>& channelGains);
 
@@ -118,6 +117,9 @@ class CAudioPlayer : public CAudioDestination {
 						void						pause();
 						bool						isPlaying() const;
 
+						void						seek(UniversalTimeInterval timeInterval, bool preview);
+						void						seek(UniversalTimeInterval timeInterval)
+														{ seek(timeInterval, true); }
 						void						startSeek();
 						void						finishSeek();
 

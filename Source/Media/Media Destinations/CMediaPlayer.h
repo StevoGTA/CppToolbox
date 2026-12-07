@@ -27,12 +27,17 @@
 
 		Position
 			seek(t)							move the playhead to t (see INTERACTIONS for behavior while interacting)
+			seek(t, preview)				as seek(t).  With preview false, a player that is not playing moves to t
+												without sounding.
 			getCurrentTimeInterval()
 
 		Media segment
 			getMediaSegment()				the current segment, or none
 			setMediaSegment(mediaSegment)	the [start, duration] window playback is restricted to
 			setMediaSegment()				whole source will be played
+			setMediaSegment(mediaSegment, preview)
+											as setMediaSegment(mediaSegment).  With preview false, a player that is
+												not playing moves to the segment start without sounding.
 
 		Looping
 			setLoopCount(n)					replay the segment n times before finishing (unset => play through once)
@@ -250,9 +255,11 @@ class CMediaPlayer : public TMediaDestination<CAudioPlayer, CVideoFrameStore> {
 
 						void						setMediaSegment(
 															const OV<SMedia::Segment>& mediaSegment =
-																	OV<SMedia::Segment>());
+																	OV<SMedia::Segment>())
+														{ setMediaSegment(mediaSegment, true); }
 
-						void						seek(UniversalTimeInterval timeInterval);
+						void						seek(UniversalTimeInterval timeInterval)
+														{ seek(timeInterval, true); }
 
 													// Instance methods
 		virtual			TVResult<I<CAudioPlayer> >	newAudioPlayer(const CString& identifier, UInt32 trackIndex);
@@ -271,13 +278,16 @@ class CMediaPlayer : public TMediaDestination<CAudioPlayer, CVideoFrameStore> {
 		virtual			void						pause();
 		virtual			bool						isPlaying() const;
 
+						void						seek(UniversalTimeInterval timeInterval, bool preview);
 						void						startSeek();
 						void						finishSeek();
 
+						void						setMediaSegment(const OV<SMedia::Segment>& mediaSegment,
+															bool preview);
 						void						mediaSegmentWillChange();
 						void						mediaSegmentDidChange();
 
-						void						stop();
+		virtual			void						stop();
 						void						restart();
 
 	// Properties

@@ -443,87 +443,6 @@ void CMediaPlayer::add(const I<CVideoDestination>& videoDestination, UInt32 trac
 	mInternals->mMessageQueues.add(((const I<CMediaPlayerVideoFrameStore>&) videoDestination)->mMessageQueue);
 }
 
-//----------------------------------------------------------------------------------------------------------------------
-void CMediaPlayer::setMediaSegment(const OV<SMedia::Segment>& mediaSegment)
-//----------------------------------------------------------------------------------------------------------------------
-{
-	// Check if current interaction is changing the media segment (a bracketed drag)
-	if (mInternals->mInteractionState != Internals::kInteractionStateChangingMediaSegment) {
-		// Apply change immediately - check situation
-		OV<SMedia::Segment>	mediaSegmentUse =
-									(mediaSegment.hasValue() && (mediaSegment->getTimeIntervalRange().getLength() > 0.0)) ?
-											mediaSegment : OV<SMedia::Segment>();
-		
-		// Check situation
-		if (mediaSegmentUse.hasValue()) {
-			// A real (positive-duration) segment - set the media segment
-			CMediaDestination::setMediaSegment(mediaSegmentUse);
-
-			// Seek to media segment start
-			seek(mediaSegmentUse->getTimeIntervalRange().getStart());
-		} else if (mediaSegment.hasValue()) {
-			// A zero-duration segment could be the start of a selection , or a discrete playhead seek.  We don't know
-			//	at this time, but we want to preview regardless.
-			CMediaDestination::setMediaSegment(OV<SMedia::Segment>());
-			seek(mediaSegment->getTimeIntervalRange().getStart());
-		} else
-			// No segment: clear, keeping the current position.
-			CMediaDestination::setMediaSegment(OV<SMedia::Segment>());
-	} else {
-		// In the middle of an interaction.
-		OV<SMedia::Segment>	previousPendingMediaSegment = mInternals->mPendingMediaSegment;
-
-		// Update pending media segment
-		mInternals->mPendingMediaSegment = mediaSegment;
-
-		// Check situation
-		if (mediaSegment.hasValue() &&
-				(!previousPendingMediaSegment.hasValue() ||
-						(previousPendingMediaSegment->getTimeIntervalRange().getStart() !=
-								mediaSegment->getTimeIntervalRange().getStart()))) {
-			// The media segment start is changing - preview the new start.
-			mInternals->mCurrentTimeInterval = mediaSegment->getTimeIntervalRange().getStart();
-
-			// Prepare to update all audio and video destinations
-			SMedia::Segment	previewMediaSegment(
-									SUniversalTimeIntervalRange(mInternals->mCurrentTimeInterval,
-											CAudioPlayer::mPreviewDuration));
-
-			// Update all audio destinations
-			for (UInt32 i = 0; i < getAudioTrackCount(); i++) {
-				// Set the preview media segment
-				getAudioDestination(i)->setMediaSegment(OV<SMedia::Segment>(previewMediaSegment));
-
-				// Seek
-				getAudioDestination(i)->seek(mInternals->mCurrentTimeInterval);
-			}
-
-			// Update all video destinations
-			for (UInt32 i = 0; i < getVideoTrackCount(); i++) {
-				// Set the preview media segment
-				getVideoDestination(i)->setMediaSegment(OV<SMedia::Segment>(previewMediaSegment));
-
-				// Seek
-				getVideoDestination(i)->seek(mInternals->mCurrentTimeInterval);
-			}
-		}
-	}
-}
-
-//----------------------------------------------------------------------------------------------------------------------
-void CMediaPlayer::seek(UniversalTimeInterval timeInterval)
-//----------------------------------------------------------------------------------------------------------------------
-{
-	// Commit any in-progress media-segment interaction
-	mediaSegmentDidChange();
-
-	// Do super
-	TMediaDestination<CAudioPlayer, CVideoFrameStore>::seek(timeInterval);
-
-	// Store
-	mInternals->mCurrentTimeInterval = timeInterval;
-}
-
 // MARK: Instance methods
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -654,6 +573,27 @@ bool CMediaPlayer::isPlaying() const
 }
 
 //----------------------------------------------------------------------------------------------------------------------
+void CMediaPlayer::seek(UniversalTimeInterval timeInterval, bool preview)
+//----------------------------------------------------------------------------------------------------------------------
+{
+	// Commit any in-progress media-segment interaction
+	mediaSegmentDidChange();
+
+	// Iterate all audio tracks
+	for (UInt32 i = 0; i < getAudioTrackCount(); i++)
+		// Seek
+		getAudioDestination(i)->seek(timeInterval, preview);
+
+	// Iterate all video tracks
+	for (UInt32 i = 0; i < getVideoTrackCount(); i++)
+		// Seek
+		getVideoDestination(i)->seek(timeInterval);
+
+	// Store
+	mInternals->mCurrentTimeInterval = timeInterval;
+}
+
+//----------------------------------------------------------------------------------------------------------------------
 void CMediaPlayer::startSeek()
 //----------------------------------------------------------------------------------------------------------------------
 {
@@ -672,6 +612,74 @@ void CMediaPlayer::finishSeek()
 	mInternals->endInteraction(false);
 
 	mInternals->mInteractionState = Internals::kInteractionStateNone;
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+void CMediaPlayer::setMediaSegment(const OV<SMedia::Segment>& mediaSegment, bool preview)
+//----------------------------------------------------------------------------------------------------------------------
+{
+	// Check if current interaction is changing the media segment (a bracketed drag)
+	if (mInternals->mInteractionState != Internals::kInteractionStateChangingMediaSegment) {
+		// Apply change immediately - check situation
+		OV<SMedia::Segment>	mediaSegmentUse =
+									(mediaSegment.hasValue() &&
+													(mediaSegment->getTimeIntervalRange().getLength() > 0.0)) ?
+											mediaSegment : OV<SMedia::Segment>();
+
+		// Check situation
+		if (mediaSegmentUse.hasValue()) {
+			// A real (positive-duration) segment - set the media segment
+			CMediaDestination::setMediaSegment(mediaSegmentUse);
+
+			// Seek to media segment start
+			seek(mediaSegmentUse->getTimeIntervalRange().getStart(), preview);
+		} else if (mediaSegment.hasValue()) {
+			// A zero-duration segment could be the start of a selection , or a discrete playhead seek.  We don't know
+			//	at this time, but we want to preview regardless.
+			CMediaDestination::setMediaSegment(OV<SMedia::Segment>());
+			seek(mediaSegment->getTimeIntervalRange().getStart(), preview);
+		} else
+			// No segment: clear, keeping the current position.
+			CMediaDestination::setMediaSegment(OV<SMedia::Segment>());
+	} else {
+		// In the middle of an interaction.
+		OV<SMedia::Segment>	previousPendingMediaSegment = mInternals->mPendingMediaSegment;
+
+		// Update pending media segment
+		mInternals->mPendingMediaSegment = mediaSegment;
+
+		// Check situation
+		if (mediaSegment.hasValue() &&
+				(!previousPendingMediaSegment.hasValue() ||
+						(previousPendingMediaSegment->getTimeIntervalRange().getStart() !=
+								mediaSegment->getTimeIntervalRange().getStart()))) {
+			// The media segment start is changing - preview the new start.
+			mInternals->mCurrentTimeInterval = mediaSegment->getTimeIntervalRange().getStart();
+
+			// Prepare to update all audio and video destinations
+			SMedia::Segment	previewMediaSegment(
+									SUniversalTimeIntervalRange(mInternals->mCurrentTimeInterval,
+											CAudioPlayer::mPreviewDuration));
+
+			// Update all audio destinations
+			for (UInt32 i = 0; i < getAudioTrackCount(); i++) {
+				// Set the preview media segment
+				getAudioDestination(i)->setMediaSegment(OV<SMedia::Segment>(previewMediaSegment));
+
+				// Seek
+				getAudioDestination(i)->seek(mInternals->mCurrentTimeInterval);
+			}
+
+			// Update all video destinations
+			for (UInt32 i = 0; i < getVideoTrackCount(); i++) {
+				// Set the preview media segment
+				getVideoDestination(i)->setMediaSegment(OV<SMedia::Segment>(previewMediaSegment));
+
+				// Seek
+				getVideoDestination(i)->seek(mInternals->mCurrentTimeInterval);
+			}
+		}
+	}
 }
 
 //----------------------------------------------------------------------------------------------------------------------
