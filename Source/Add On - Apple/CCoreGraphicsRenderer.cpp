@@ -350,56 +350,62 @@ void CCoreGraphicsRenderer::drawText(const CString& string, const Font& font, co
 	CTLineRef	lineRef = ::CTLineCreateWithAttributedString(attributedStringRef);
 	::CFRelease(attributedStringRef);
 
+	// Reset
+	::CGContextSetTextPosition(mInternals->mContextRef, 0.0, 0.0);
+
 	Float32	outlineOffset = outlineInfo.hasValue() ? outlineInfo->getA() : 0.0;
 	CGRect	imageBounds = ::CTLineGetImageBounds(lineRef, mInternals->mContextRef);
 	CGPoint	textPosition;
 	switch (textPositioning) {
 		case kTextPositioningTowardTrailingAbove:
 			// Toward trailing, above
-			textPosition = CGPointMake(point.mX + imageBounds.origin.x + outlineOffset, point.mY);
+			textPosition = CGPointMake(point.mX - imageBounds.origin.x + outlineOffset, point.mY);
 			break;
 
 		case kTextPositioningTowardTrailingCenter:
 			// Toward trailing, center
-			textPosition = CGPointMake(point.mX + imageBounds.origin.x + outlineOffset,
+			textPosition = CGPointMake(point.mX - imageBounds.origin.x + outlineOffset,
 					point.mY + imageBounds.size.height / 2.0);
 			break;
 
 		case kTextPositioningTowardTrailingBelow:
 			// Toward trailing, below
-			textPosition = CGPointMake(point.mX + imageBounds.origin.x + outlineOffset,
+			textPosition = CGPointMake(point.mX - imageBounds.origin.x + outlineOffset,
 					point.mY + imageBounds.size.height);
 			break;
 
 		case kTextPositioningCenterAbove:
 			// Center, above
-			textPosition = CGPointMake(point.mX - imageBounds.size.width / 2.0, point.mY);
+			textPosition = CGPointMake(point.mX - imageBounds.origin.x - imageBounds.size.width / 2.0, point.mY);
 			break;
 
 		case kTextPositioningCenter:
 			// Center, center
-			textPosition = CGPointMake(point.mX - imageBounds.size.width / 2.0,
+			textPosition = CGPointMake(point.mX - imageBounds.origin.x - imageBounds.size.width / 2.0,
 					point.mY + imageBounds.size.height / 2.0);
 			break;
 
 		case kTextPositioningCenterBelow:
 			// Center, below
-			textPosition = CGPointMake(point.mX - imageBounds.size.width / 2.0, point.mY + imageBounds.size.height);
+			textPosition = CGPointMake(point.mX - imageBounds.origin.x - imageBounds.size.width / 2.0,
+					point.mY + imageBounds.size.height);
 			break;
 
 		case kTextPositioningTowardLeadingAbove:
 			// Toward leading, above
-			textPosition = CGPointMake(point.mX - imageBounds.size.width, point.mY);
+			textPosition = CGPointMake(point.mX - imageBounds.origin.x - imageBounds.size.width, point.mY);
 			break;
 
 		case kTextPositioningTowardLeadingCenter:
 			// Toward leading, center
-			textPosition = CGPointMake(point.mX - imageBounds.size.width, point.mY + imageBounds.size.height / 2.0);
+			textPosition = CGPointMake(point.mX - imageBounds.origin.x - imageBounds.size.width,
+					point.mY + imageBounds.size.height / 2.0);
 			break;
 
 		case kTextPositioningTowardLeadingBelow:
 			// Toward leading, below
-			textPosition = CGPointMake(point.mX - imageBounds.size.width, point.mY + imageBounds.size.height);
+			textPosition = CGPointMake(point.mX - imageBounds.origin.x - imageBounds.size.width,
+					point.mY + imageBounds.size.height);
 			break;
 	}
 
