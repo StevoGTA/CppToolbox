@@ -11,6 +11,7 @@
 #define Delete(x)	{ delete x; x = nil; }
 
 #include "winrt\Microsoft.UI.Dispatching.h"
+#include "winrt\Windows.Foundation.h"
 
 using namespace winrt::Microsoft::UI::Dispatching;
 

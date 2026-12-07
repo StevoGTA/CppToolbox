@@ -32,6 +32,23 @@ struct SVersionInfo {
 																				CString(OSSTR(")")) :
 																		CString::mEmpty))
 												{}
+											SVersionInfo(const CString& name, UInt8 majorVersion, UInt8 minorVersion,
+													UInt8 patchVersion, UInt32 buildNumber) :
+												mMajorVersion(majorVersion), mMinorVersion(minorVersion),
+														mPatchVersion(patchVersion), mBuildNumber(buildNumber),
+														mString(
+																(!name.isEmpty() ?
+																		name + CString::mSpace : CString::mEmpty) +
+																((mPatchVersion == 0) ?
+																		CString(mMajorVersion) + CString(OSSTR(".")) +
+																				CString(mMinorVersion) :
+																		CString(mMajorVersion) + CString(OSSTR(".")) +
+																				CString(mMinorVersion) +
+																				CString(OSSTR(".")) +
+																				CString(mPatchVersion)) +
+																CString::mSpace + CString(OSSTR("(")) +
+																CString(buildNumber) + CString(OSSTR(")")))
+												{}
 											SVersionInfo(UInt8 majorVersion, UInt8 minorVersion, UInt8 patchVersion,
 													const CString& string) :
 												mMajorVersion(majorVersion), mMinorVersion(minorVersion),
@@ -74,7 +91,8 @@ struct SVersionInfo {
 												{ return mMinorVersion; }
 							UInt8			getPatchVersion() const
 												{ return mPatchVersion; }
-
+					const	OV<UInt32>&		getBuildNumber() const
+												{ return mBuildNumber; }
 					const	CString&		getString() const
 												{ return mString; }
 
@@ -100,9 +118,10 @@ struct SVersionInfo {
 
 	// Properties
 	private:
-		UInt8	mMajorVersion;
-		UInt8	mMinorVersion;
-		UInt8	mPatchVersion;
+		UInt8		mMajorVersion;
+		UInt8		mMinorVersion;
+		UInt8		mPatchVersion;
+		OV<UInt32>	mBuildNumber;
 
-		CString	mString;
+		CString		mString;
 };
