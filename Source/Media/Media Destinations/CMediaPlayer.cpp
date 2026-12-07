@@ -579,6 +579,14 @@ void CMediaPlayer::seek(UniversalTimeInterval timeInterval, bool preview)
 	// Commit any in-progress media-segment interaction
 	mediaSegmentDidChange();
 
+	// Check if have media segment
+	const	OV<SMedia::Segment>&	mediaSegment = getMediaSegment();
+	if (mediaSegment.hasValue()) {
+		// Limit to within start and end
+		timeInterval = std::max<UniversalTimeInterval>(timeInterval, mediaSegment->getTimeIntervalRange().getStart());
+		timeInterval = std::min<UniversalTimeInterval>(timeInterval, mediaSegment->getTimeIntervalRange().getEnd());
+	}
+
 	// Iterate all audio tracks
 	for (UInt32 i = 0; i < getAudioTrackCount(); i++)
 		// Seek
