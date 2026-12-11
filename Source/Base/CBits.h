@@ -30,6 +30,8 @@ class CBits {
 
 					bool		get(UInt32 index) const;
 					CBits&		set(UInt32 index, bool value = true);
+					bool		intersects(const CBits& other) const;
+
 					CBits&		clear(UInt32 index)
 									{ return set(index, false); }
 					CBits&		toggle(UInt32 index);
