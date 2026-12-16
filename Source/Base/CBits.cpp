@@ -270,3 +270,25 @@ CBits& CBits::operator=(const CBits& other)
 
 	return *this;
 }
+
+//----------------------------------------------------------------------------------------------------------------------
+bool CBits::operator==(const CBits& other) const
+//----------------------------------------------------------------------------------------------------------------------
+{
+	// Check count
+	if (mInternals->mUsed != other.mInternals->mUsed)
+		// Different count
+		return false;
+
+	// Check whole bytes
+	UInt32	byteCount = mInternals->mUsed / 8;
+	if (::memcmp(mInternals->mStorage, other.mInternals->mStorage, byteCount) != 0)
+		// Different
+		return false;
+
+	// Check remaining bits
+	UInt8	mask = (UInt8) ((1 << (mInternals->mUsed % 8)) - 1);
+
+	return (mask == 0) ||
+			((mInternals->mStorage[byteCount] & mask) == (other.mInternals->mStorage[byteCount] & mask));
+}

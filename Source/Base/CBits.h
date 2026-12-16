@@ -41,6 +41,7 @@ class CBits {
 					CDictionary	getStorageInfo() const;
 
 					CBits&		operator=(const CBits& other);
+					bool		operator==(const CBits& other) const;
 					bool		operator[](UInt32 index)
 									{ return get(index); }
 
