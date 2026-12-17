@@ -330,6 +330,28 @@ template <typename T> struct T2DRect {
 											 (getMinX() > rect.getMaxX()) ||
 											 (getMaxY() < rect.getMinY()) ||
 											 (getMinY() > rect.getMaxY())); }
+	inline		T2DRect<T>	intersecting(const T2DRect& rect) const
+								{
+									// Setup
+									T	minX = std::max<T>(getMinX(), rect.getMinX());
+									T	minY = std::max<T>(getMinY(), rect.getMinY());
+									T	maxX = std::min<T>(getMaxX(), rect.getMaxX());
+									T	maxY = std::min<T>(getMaxY(), rect.getMaxY());
+
+									return ((maxX > minX) && (maxY > minY)) ?
+											T2DRect<T>(minX, minY, maxX - minX, maxY - minY) : T2DRect<T>();
+								}
+
+	inline		T2DRect<T>	unioning(const T2DRect& rect) const
+								{
+									// Setup
+									T	minX = std::min<T>(getMinX(), rect.getMinX());
+									T	minY = std::min<T>(getMinY(), rect.getMinY());
+									T	maxX = std::max<T>(getMaxX(), rect.getMaxX());
+									T	maxY = std::max<T>(getMaxY(), rect.getMaxY());
+
+									return T2DRect<T>(minX, minY, maxX - minX, maxY - minY);
+								}
 
 	inline		T2DRect<T>	aspectFitIn(const T2DRect& rect)
 								{
@@ -343,8 +365,8 @@ template <typename T> struct T2DRect {
 										T	scaledHeight = widthFactor * (Float32) mSize.mHeight;
 
 										return T2DRect<T>(rect.mOrigin.mX,
-												rect.mOrigin.mY + (rect.getHeight() - scaledHeight) / 2, rect.mSize.mWidth,
-												scaledHeight);
+												rect.mOrigin.mY + (rect.getHeight() - scaledHeight) / 2,
+												rect.mSize.mWidth, scaledHeight);
 									} else {
 										// Height constrained
 										T	scaledWidth = heightFactor * (Float32) mSize.mWidth;
@@ -359,6 +381,9 @@ template <typename T> struct T2DRect {
 											CString(mOrigin.mY, 5, 3) + CString(OSSTR("},{")) +
 											CString(mSize.mWidth, 5, 3) + CString(OSSTR(",")) +
 											CString(mSize.mHeight, 5, 3) + CString(OSSTR("}}")); }
+
+	inline		T2DRect<T>	operator+(const T2DRect& other) const
+								{ return unioning(other); }
 
 	inline		bool		operator==(const T2DRect& other) const
 								{ return (mOrigin == other.mOrigin) && (mSize == other.mSize); }
