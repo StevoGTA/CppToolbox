@@ -7,6 +7,7 @@
 #include "CLogServices.h"
 #include "SError-POSIX.h"
 
+#include <ftw.h>
 #include <sys/stat.h>
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -22,6 +23,16 @@
 																												\
 					return OV<SError>(error);																	\
 				}
+
+//----------------------------------------------------------------------------------------------------------------------
+// MARK: Local procs
+
+//----------------------------------------------------------------------------------------------------------------------
+static int sRemoveEntry(const char* path, const struct stat* statInfo, int typeFlag, struct FTW* ftw)
+//----------------------------------------------------------------------------------------------------------------------
+{
+	return ::remove(path);
+}
 
 //----------------------------------------------------------------------------------------------------------------------
 //----------------------------------------------------------------------------------------------------------------------
@@ -75,7 +86,8 @@ OV<SError> CFolder::create(bool createIntermediateFolders) const
 OV<SError> CFolder::remove() const
 //----------------------------------------------------------------------------------------------------------------------
 {
-	if (::rmdir(*getFilesystemPath().getString().getUTF8String()) != 0)
+	// Remove everything in the folder, deepest first, without following links, then the folder
+	if (::nftw(*getFilesystemPath().getString().getUTF8String(), sRemoveEntry, 64, FTW_DEPTH | FTW_PHYS) != 0)
 		// Error
 		CFolderReportErrorAndReturnError(SErrorFromPOSIXerror(errno), CString(OSSTR("removing")));
 

@@ -79,15 +79,20 @@ OV<SError> CFolder::create(bool createIntermediateFolders) const
 OV<SError> CFolder::remove() const
 //----------------------------------------------------------------------------------------------------------------------
 {
-	// Try to remove directory
-	if (!::RemoveDirectory(getFilesystemPath().getString().getOSString())) {
-		// Check error
-		DWORD	errorCode = ::GetLastError();
-		if ((errorCode != ERROR_FILE_NOT_FOUND) && (errorCode != ERROR_PATH_NOT_FOUND))
-			// Error
-			CFolderReportErrorAndReturnError(SErrorFromWindowsError(errorCode),
-					CString(OSSTR("Failed to remove folder")));
-	}
+	// Setup
+	std::wstring	paths(getFilesystemPath().getString().getOSString());
+	paths.push_back(L'\0');
+
+	SHFILEOPSTRUCTW	fileOperation = {0};
+	fileOperation.wFunc = FO_DELETE;
+	fileOperation.pFrom = paths.c_str();
+	fileOperation.fFlags = FOF_NO_UI;
+
+	// Remove the folder and everything in it
+	int	errorCode = ::SHFileOperationW(&fileOperation);
+	if ((errorCode != 0) && (errorCode != ERROR_FILE_NOT_FOUND) && (errorCode != ERROR_PATH_NOT_FOUND))
+		// Error
+		CFolderReportErrorAndReturnError(SErrorFromWindowsError(errorCode), CString(OSSTR("Failed to remove folder")));
 
 	return OV<SError>();
 }
