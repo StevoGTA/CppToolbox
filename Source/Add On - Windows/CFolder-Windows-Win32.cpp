@@ -27,6 +27,65 @@
 
 //----------------------------------------------------------------------------------------------------------------------
 //----------------------------------------------------------------------------------------------------------------------
+// MARK: - Local procs
+
+//----------------------------------------------------------------------------------------------------------------------
+static DWORD sRemoveFolder(const CFilesystemPath& filesystemPath)
+//----------------------------------------------------------------------------------------------------------------------
+{
+	// Find the folder's entries
+	WIN32_FIND_DATA	findData;
+	HANDLE			findHandle =
+							::FindFirstFileEx(
+									filesystemPath.appendingComponent(CString(OSSTR("*"))).getString().getOSString(),
+									FindExInfoBasic, &findData, FindExSearchNameMatch, NULL, FIND_FIRST_EX_LARGE_FETCH);
+	if (findHandle == INVALID_HANDLE_VALUE)
+		// Error
+		return ::GetLastError();
+
+	// Remove each entry
+	DWORD	errorCode = ERROR_SUCCESS;
+	do {
+		// Setup
+		CString	name(findData.cFileName);
+
+		// Check entry
+		if ((name == CString(OSSTR("."))) || (name == CString(OSSTR(".."))))
+			// The folder itself or its parent
+			continue;
+		else if (!(findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+			// File
+			if (!::DeleteFile(filesystemPath.appendingComponent(name).getString().getOSString()))
+				// Error
+				errorCode = ::GetLastError();
+		} else if (findData.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) {
+			// Junction or folder link, removed without entering it
+			if (!::RemoveDirectory(filesystemPath.appendingComponent(name).getString().getOSString()))
+				// Error
+				errorCode = ::GetLastError();
+		} else
+			// Folder
+			errorCode = sRemoveFolder(filesystemPath.appendingComponent(name));
+	} while ((errorCode == ERROR_SUCCESS) && ::FindNextFile(findHandle, &findData));
+
+	// Check how the search ended
+	if ((errorCode == ERROR_SUCCESS) && (::GetLastError() != ERROR_NO_MORE_FILES))
+		// Error
+		errorCode = ::GetLastError();
+
+	// Cleanup
+	::FindClose(findHandle);
+
+	// Remove the folder
+	if ((errorCode == ERROR_SUCCESS) && !::RemoveDirectory(filesystemPath.getString().getOSString()))
+		// Error
+		errorCode = ::GetLastError();
+
+	return errorCode;
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+//----------------------------------------------------------------------------------------------------------------------
 // MARK: - CFolder
 
 // MARK: Instance methods
@@ -79,18 +138,9 @@ OV<SError> CFolder::create(bool createIntermediateFolders) const
 OV<SError> CFolder::remove() const
 //----------------------------------------------------------------------------------------------------------------------
 {
-	// Setup
-	std::wstring	paths(getFilesystemPath().getString().getOSString());
-	paths.push_back(L'\0');
-
-	SHFILEOPSTRUCTW	fileOperation = {0};
-	fileOperation.wFunc = FO_DELETE;
-	fileOperation.pFrom = paths.c_str();
-	fileOperation.fFlags = FOF_NO_UI;
-
 	// Remove the folder and everything in it
-	int	errorCode = ::SHFileOperationW(&fileOperation);
-	if ((errorCode != 0) && (errorCode != ERROR_FILE_NOT_FOUND) && (errorCode != ERROR_PATH_NOT_FOUND))
+	DWORD	errorCode = sRemoveFolder(getFilesystemPath());
+	if ((errorCode != ERROR_SUCCESS) && (errorCode != ERROR_FILE_NOT_FOUND) && (errorCode != ERROR_PATH_NOT_FOUND))
 		// Error
 		CFolderReportErrorAndReturnError(SErrorFromWindowsError(errorCode), CString(OSSTR("Failed to remove folder")));
 
