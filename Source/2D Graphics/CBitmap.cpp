@@ -73,6 +73,12 @@ class CBitmap::Internals : public TCopyOnWriteReferenceCountable<Internals>{
 									case CBitmap::kFormatRGBA8888:
 									case CBitmap::kFormatARGB8888:
 										return 4;
+
+#if defined(TARGET_OS_WINDOWS)
+									default:
+										// Just to make compiler happy.  Will never get here.
+										return 0;
+#endif
 								}
 							}
 				UInt16	calculateBytesPerRow(const S2DSizeS32& size, UInt16 bytesPerPixel)

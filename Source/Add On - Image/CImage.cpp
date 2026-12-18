@@ -596,12 +596,19 @@ TVResult<CBitmap> sDecodeBMPData(const CData& data)
 	return TVResult<CBitmap>(bitmap);
 }
 
+// Silence warning C4611 for the JPEG decoding function
+#if defined(TARGET_OS_WINDOWS)
+	#pragma warning(push)
+	#pragma warning(disable: 4611)
+#endif
+
 //----------------------------------------------------------------------------------------------------------------------
 TVResult<CBitmap> sDecodeJPEGData(const CData& data)
 //----------------------------------------------------------------------------------------------------------------------
 {
 	// Setup
-	SJPEGErrorInfo			jpegErrorInfo;
+	CBitmap 		bitmap;
+	SJPEGErrorInfo	jpegErrorInfo;
 
 	// Specify data source
 	jpeg_source_mgr	jpegSourceInfo = {0};
@@ -641,7 +648,8 @@ TVResult<CBitmap> sDecodeJPEGData(const CData& data)
 	jpeg_start_decompress(&jpegDecompressInfo);
 
 	// Setup bitmap
-	CBitmap	bitmap(S2DSizeS32(jpegDecompressInfo.output_width, jpegDecompressInfo.output_height),
+	bitmap =
+			CBitmap(S2DSizeS32(jpegDecompressInfo.output_width, jpegDecompressInfo.output_height),
 					CBitmap::kFormatRGB888);
 
 	// Decompress the image
@@ -661,6 +669,10 @@ TVResult<CBitmap> sDecodeJPEGData(const CData& data)
 
 	return TVResult<CBitmap>(bitmap);
 }
+
+#if defined(TARGET_OS_WINDOWS)
+	#pragma warning(pop)
+#endif
 
 //----------------------------------------------------------------------------------------------------------------------
 TVResult<CData> sEncodeJPEGData(const CBitmap& bitmap)

@@ -23,7 +23,7 @@ CAtom::CAtom(OSType type, const CData& payload) : CData(sizeof(UInt32) + sizeof(
 //----------------------------------------------------------------------------------------------------------------------
 {
 	// Setup
-	append((UInt32) (EndianU32_NtoB(sizeof(UInt32) + sizeof(OSType) + payload.getByteCount())));
+	append(EndianU32_NtoB((UInt32) (sizeof(UInt32) + sizeof(OSType) + payload.getByteCount())));
 	append((UInt32) EndianU32_NtoB(type));
 	append(payload);
 }
