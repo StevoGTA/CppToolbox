@@ -48,7 +48,7 @@ class CProgress {
 					const	CString&		getMessage() const;
 							void			setMessage(const CString& message);
 
-					const	OV<Float32>&	getValue() const;
+							OV<Float32>		getValue() const;
 							void			setValue(Float32 value);
 							void			removeValue();
 

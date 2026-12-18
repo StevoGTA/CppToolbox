@@ -6,19 +6,22 @@
 
 #include "CUUID.h"
 #include "TLockingDictionary.h"
+#include "TLockingValue.h"
 
 //----------------------------------------------------------------------------------------------------------------------
 // MARK: CProgress::Internals
 
 class CProgress::Internals {
 	public:
-		Internals(const CProgress::UpdateInfo& updateInfo) : mUpdateInfo(updateInfo), mLastValueNotifyTime(0.0) {}
+		Internals(const CProgress::UpdateInfo& updateInfo) :
+			mUpdateInfo(updateInfo), mValue(OV<Float32>()), mLastValueNotifyTime(0.0)
+			{}
 
-		CProgress::UpdateInfo	mUpdateInfo;
+		CProgress::UpdateInfo		mUpdateInfo;
 
-		CString					mMessage;
-		OV<Float32>				mValue;
-		UniversalTime			mLastValueNotifyTime;
+		CString						mMessage;
+		TLockingValue<OV<Float32> >	mValue;
+		UniversalTime				mLastValueNotifyTime;
 };
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -43,7 +46,7 @@ CProgress::CProgress(const UpdateInfo& updateInfo, Float32 initialValue)
 	mInternals = new Internals(updateInfo);
 
 	// Set initial value
-	mInternals->mValue.setValue(initialValue);
+	mInternals->mValue.set(OV<Float32>(initialValue));
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -74,10 +77,10 @@ void CProgress::setMessage(const CString& message)
 }
 
 //----------------------------------------------------------------------------------------------------------------------
-const OV<Float32>& CProgress::getValue() const
+OV<Float32> CProgress::getValue() const
 //----------------------------------------------------------------------------------------------------------------------
 {
-	return mInternals->mValue;
+	return *mInternals->mValue;
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -85,10 +88,11 @@ void CProgress::setValue(Float32 value)
 //----------------------------------------------------------------------------------------------------------------------
 {
 	// Check if changed
-	bool	hasValue = mInternals->mValue.hasValue();
-	if (!hasValue || (value != *mInternals->mValue)) {
+	OV<Float32>	previousValue = *mInternals->mValue;
+	bool		hasValue = previousValue.hasValue();
+	if (!hasValue || (value != *previousValue)) {
 		// Store
-		mInternals->mValue.setValue(value);
+		mInternals->mValue.set(OV<Float32>(value));
 
 		// Check if need to notify
 		if (!hasValue || ((SUniversalTime::getCurrent() - mInternals->mLastValueNotifyTime) > 1.0 / 60.0)) {
@@ -104,9 +108,9 @@ void CProgress::removeValue()
 //----------------------------------------------------------------------------------------------------------------------
 {
 	// Check if changed
-	if (mInternals->mValue.hasValue()) {
+	if ((*mInternals->mValue).hasValue()) {
 		// Store
-		mInternals->mValue.removeValue();
+		mInternals->mValue.set(OV<Float32>());
 
 		// Always notify
 		mInternals->mUpdateInfo.notify(*this);
