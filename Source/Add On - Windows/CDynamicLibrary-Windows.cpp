@@ -192,7 +192,7 @@ CDynamicLibrary::Loadability CDynamicLibrary::getLoadability(const CFilesystemPa
 	UInt16			dosSignature;
 	UInt32			peHeaderOffset;
 	UInt32			peSignature;
-	UInt16			machine;
+	UInt16			machine = IMAGE_FILE_MACHINE_UNKNOWN;
 	if (fileDataSource.read(0, &dosSignature, sizeof(UInt16)).hasValue() || (dosSignature != IMAGE_DOS_SIGNATURE) ||
 			fileDataSource.read(0x3C, &peHeaderOffset, sizeof(UInt32)).hasValue() ||
 			fileDataSource.read(peHeaderOffset, &peSignature, sizeof(UInt32)).hasValue() ||

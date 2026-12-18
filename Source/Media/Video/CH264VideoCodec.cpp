@@ -200,13 +200,13 @@ struct SH264SequenceParameterSetPayload {
 			if ((mProfile == 44) || (mProfile == 83) || (mProfile == 86) || (mProfile == 100) || (mProfile == 110) ||
 					(mProfile == 118) || (mProfile == 122) ||	(mProfile == 128) || (mProfile == 244)) {
 				// Read high profile chroma format info
-				UInt8	chromaFormatIDC = *bitReader.readUEExpGolombCode();
+				UInt8	chromaFormatIDC = (UInt8) *bitReader.readUEExpGolombCode();
 				if (chromaFormatIDC == 3)
 					// Read color plane flag
 					bitReader.readUInt8(1);
 
-				UInt8	bitDepthLumaMinus8 = *bitReader.readUEExpGolombCode();	(void) bitDepthLumaMinus8;
-				UInt8	bitDepthChromaMinus8 = *bitReader.readUEExpGolombCode();  (void) bitDepthChromaMinus8;
+				UInt8	bitDepthLumaMinus8 = (UInt8) *bitReader.readUEExpGolombCode();	(void) bitDepthLumaMinus8;
+				UInt8	bitDepthChromaMinus8 = (UInt8) *bitReader.readUEExpGolombCode();  (void) bitDepthChromaMinus8;
 				UInt8	qpprimeYZeroTransformBypassFlag = *bitReader.readUInt8(1); (void) qpprimeYZeroTransformBypassFlag;
 
 				UInt8	seqScalingMatrixPresentFlag = *bitReader.readUInt8(1);
@@ -223,7 +223,7 @@ struct SH264SequenceParameterSetPayload {
 								// Check next
 								if (next != 0) {
 									// Read
-									SInt8 delta = *bitReader.readSEExpGolombCode();
+									SInt8 delta = (SInt8) *bitReader.readSEExpGolombCode();
 
 									// Uupdate
 									next = (last + delta + 256) % 256;
@@ -246,8 +246,8 @@ struct SH264SequenceParameterSetPayload {
 			else if (mPicOrderCountType == 1) {
 				// Type 1
 				UInt8	deltaPicorderAlwaysZeroFlag = *bitReader.readUInt8(1);	(void) deltaPicorderAlwaysZeroFlag;
-				UInt8	offsetForNonRefPic = *bitReader.readSEExpGolombCode();	(void) offsetForNonRefPic;
-				UInt8	offsetForTopToBottomField = *bitReader.readSEExpGolombCode();	(void) offsetForTopToBottomField;
+				SInt32	offsetForNonRefPic = *bitReader.readSEExpGolombCode();	(void) offsetForNonRefPic;
+				SInt32	offsetForTopToBottomField = *bitReader.readSEExpGolombCode();	(void) offsetForTopToBottomField;
 				UInt32	numRefFramesInPicOrderCntCycle = *bitReader.readUEExpGolombCode();
 				for (UInt32 i = 0; i < numRefFramesInPicOrderCntCycle; i++) {
 					// Read offset
