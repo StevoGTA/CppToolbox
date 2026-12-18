@@ -96,20 +96,26 @@ void CProgress::setValue(Float32 value)
 //----------------------------------------------------------------------------------------------------------------------
 {
 	// Check if changed
+	mInternals->mValueLock.lockForWriting();
 	bool	hasValue = mInternals->mValue.hasValue();
+	bool	needsNotify = false;
 	if (!hasValue || (value != *mInternals->mValue)) {
 		// Store
-		mInternals->mValueLock.lockForWriting();
 		mInternals->mValue.setValue(value);
-		mInternals->mValueLock.unlockForWriting();
 
 		// Check if need to notify
-		if (!hasValue || ((SUniversalTime::getCurrent() - mInternals->mValueLastNotifyTime) > 1.0 / 60.0)) {
-			// Update
-			mInternals->mUpdateInfo.notify(*this);
-			mInternals->mValueLastNotifyTime = SUniversalTime::getCurrent();
-		}
+		UniversalTime	currentTime = SUniversalTime::getCurrent();
+		needsNotify = !hasValue || ((currentTime - mInternals->mValueLastNotifyTime) > 1.0 / 60.0);
+		if (needsNotify)
+			// Note notify time
+			mInternals->mValueLastNotifyTime = currentTime;
 	}
+	mInternals->mValueLock.unlockForWriting();
+
+	// Check if need to notify
+	if (needsNotify)
+		// Update
+		mInternals->mUpdateInfo.notify(*this);
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -117,16 +123,19 @@ void CProgress::removeValue()
 //----------------------------------------------------------------------------------------------------------------------
 {
 	// Check if changed
-	if (mInternals->mValue.hasValue()) {
+	mInternals->mValueLock.lockForWriting();
+	bool	hasValue = mInternals->mValue.hasValue();
+	if (hasValue) {
 		// Store
-		mInternals->mValueLock.lockForWriting();
 		mInternals->mValue.removeValue();
-		mInternals->mValueLock.unlockForWriting();
-
-		// Always notify
-		mInternals->mUpdateInfo.notify(*this);
 		mInternals->mValueLastNotifyTime = SUniversalTime::getCurrent();
 	}
+	mInternals->mValueLock.unlockForWriting();
+
+	// Check if changed
+	if (hasValue)
+		// Always notify
+		mInternals->mUpdateInfo.notify(*this);
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -158,6 +167,7 @@ class CItemsProgress::Internals {
 
 		OV<UInt32>		mTotalItemsCount;
 		UInt32			mCompletedItemsCount;
+		CLock			mLock;
 };
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -196,6 +206,7 @@ void CItemsProgress::addTotalItemsCount(UInt32 itemsCount)
 //----------------------------------------------------------------------------------------------------------------------
 {
 	// Update
+	mInternals->mLock.lock();
 	if (mInternals->mTotalItemsCount.hasValue())
 		// Already have total items
 		mInternals->mTotalItemsCount.setValue(*mInternals->mTotalItemsCount + itemsCount);
@@ -205,19 +216,28 @@ void CItemsProgress::addTotalItemsCount(UInt32 itemsCount)
 
 	// Update value
 	mInternals->updateValue();
+	mInternals->mLock.unlock();
 }
 
 //----------------------------------------------------------------------------------------------------------------------
 OV<UInt32> CItemsProgress::getTotalItemsCount() const
 //----------------------------------------------------------------------------------------------------------------------
 {
-	return mInternals->mTotalItemsCount;
+	// Copy total items count
+	mInternals->mLock.lock();
+	OV<UInt32>	totalItemsCount = mInternals->mTotalItemsCount;
+	mInternals->mLock.unlock();
+
+	return totalItemsCount;
 }
 
 //----------------------------------------------------------------------------------------------------------------------
 void CItemsProgress::addCompletedItemsCount(UInt32 itemsCount)
 //----------------------------------------------------------------------------------------------------------------------
 {
+	// Lock
+	mInternals->mLock.lock();
+
 	// Update
 	mInternals->mCompletedItemsCount += itemsCount;
 
@@ -225,13 +245,21 @@ void CItemsProgress::addCompletedItemsCount(UInt32 itemsCount)
 	if (mInternals->mTotalItemsCount.hasValue())
 		// Update value
 		setValue((Float32) mInternals->mCompletedItemsCount / (Float32) *mInternals->mTotalItemsCount);
+
+	// Unlock
+	mInternals->mLock.unlock();
 }
 
 //----------------------------------------------------------------------------------------------------------------------
 UInt32 CItemsProgress::getCompletedItemsCount() const
 //----------------------------------------------------------------------------------------------------------------------
 {
-	return mInternals->mCompletedItemsCount;
+	// Copy completed items count
+	mInternals->mLock.lock();
+	UInt32	completedItemsCount = mInternals->mCompletedItemsCount;
+	mInternals->mLock.unlock();
+
+	return completedItemsCount;
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -239,11 +267,13 @@ void CItemsProgress::reset()
 //----------------------------------------------------------------------------------------------------------------------
 {
 	// Reset
+	mInternals->mLock.lock();
 	mInternals->mTotalItemsCount = OV<UInt32>();
 	mInternals->mCompletedItemsCount = 0;
 
 	// Update value
 	mInternals->updateValue();
+	mInternals->mLock.unlock();
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -458,8 +488,6 @@ void CAggregateTimeIntervalProgress::reset()
 	mInternals->mInfoByIDLock.lockForWriting();
 	mInternals->mInfoByID.removeAll();
 	mInternals->mTotalTimeInterval = 0.0;
-	mInternals->mInfoByIDLock.unlockForWriting();
-
-	// Remove value
 	removeValue();
+	mInternals->mInfoByIDLock.unlockForWriting();
 }
