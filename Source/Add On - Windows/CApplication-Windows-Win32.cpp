@@ -4,7 +4,6 @@
 
 #include "CApplication.h"
 
-#include "SVersionInfo.h"
 #include "SError-Windows.h"
 
 #include <appmodel.h>
@@ -215,29 +214,14 @@ CApplication CApplication::getCurrent()
 						!fileDescription.isEmpty() ?
 								fileDescription : (lastComponent.hasValue() ? *lastComponent : CString::mEmpty);
 
-	// Compose display name and version from the package identity (when running with package identity)
-	CString	version;
+	// Compose display name from the package identity (when running with package identity)
 	UINT32	packageIDByteCount = 0;
-	if (::GetCurrentPackageId(&packageIDByteCount, nil) == ERROR_INSUFFICIENT_BUFFER) {
-		// Get package id
-		TBuffer<UInt8>	packageIDBuffer((UInt64) packageIDByteCount);
-		if (::GetCurrentPackageId(&packageIDByteCount, *packageIDBuffer) == ERROR_SUCCESS) {
-			// Compose display name
-			displayName = CString(winrt::Windows::ApplicationModel::Package::Current().DisplayName().data());
+	if (::GetCurrentPackageId(&packageIDByteCount, nil) == ERROR_INSUFFICIENT_BUFFER)
+		// Compose display name
+		displayName = CString(winrt::Windows::ApplicationModel::Package::Current().DisplayName().data());
 
-			// Compose version
-			PACKAGE_ID*	packageID = (PACKAGE_ID*) *packageIDBuffer;
-			version =
-					SVersionInfo((UInt8) packageID->version.Major, (UInt8) packageID->version.Minor,
-									(UInt8) packageID->version.Build)
-							.getString();
-		}
-	}
-	if (version.isEmpty())
-		// Fall back to the executable's version resource when not running with package identity
-		version = Internals::getVersionResourceString(modulePathString, L"ProductVersion");
-
-	// Compose copyright from the executable's version resource
+	// Compose version and copyright from the executable's version resource
+	CString	version = Internals::getVersionResourceString(modulePathString, L"ProductVersion");
 	CString	copyright = Internals::getVersionResourceString(modulePathString, L"LegalCopyright");
 
 	return CApplication(filesystemPath, displayName, version,
