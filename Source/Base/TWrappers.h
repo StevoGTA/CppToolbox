@@ -34,16 +34,20 @@ template <typename T> class I : public CHashable {
 	// Methods
 	public:
 							// Lifecycle methods
-		explicit			I(T* instance) : mInstance(instance), mReferenceCount(new std::atomic<UInt32>(1)) {}
+		explicit			I(T* instance) :
+								mInstance(instance), mReferenceCount(new std::atomic<UInt32>(1)),
+										mDeleteProc(deleteInstance)
+								{}
 							I(const I<T>& other) :
-								mInstance(other.mInstance), mReferenceCount(other.mReferenceCount)
+								mInstance(other.mInstance), mReferenceCount(other.mReferenceCount),
+										mDeleteProc(other.mDeleteProc)
 								{ (*mReferenceCount)++; }
 							~I()
 								{
 									// One less reference
 									if (--(*mReferenceCount) == 0) {
 										// All done
-										Delete(mInstance);
+										mDeleteProc(mInstance);
 										Delete(mReferenceCount);
 									}
 								}
@@ -74,13 +78,14 @@ template <typename T> class I : public CHashable {
 									// Check for instance
 									if (--(*mReferenceCount) == 0) {
 										// All done
-										Delete(mInstance);
+										mDeleteProc(mInstance);
 										Delete(mReferenceCount);
 									}
 
 									// Copy
 									mInstance = other.mInstance;
 									mReferenceCount = other.mReferenceCount;
+									mDeleteProc = other.mDeleteProc;
 
 									// Additional reference
 									(*mReferenceCount)++;
@@ -91,10 +96,16 @@ template <typename T> class I : public CHashable {
 		static		bool	doesInstanceMatch(const I<T>& reference, T* instance)
 								{ return reference.mInstance == instance; }
 
+	private:
+		static		void	deleteInstance(T* instance)
+								{ delete instance; }
+
 	// Properties
 	private:
 		T*						mInstance;
 		std::atomic<UInt32>*	mReferenceCount;
+
+		void					(*mDeleteProc)(T* instance);
 };
 
 //----------------------------------------------------------------------------------------------------------------------
