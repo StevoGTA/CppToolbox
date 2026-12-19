@@ -35,22 +35,6 @@ static	SError							sUnableToSetDataError(CString(OSSTR("CClipboard")), 1,
 
 @implementation ClipboardOwner
 
-// MARK: Lifecycle methods
-
-//----------------------------------------------------------------------------------------------------------------------
-- (instancetype) initWithContentsReplacedProc:(CClipboard::ContentsReplacedProc) contentsReplacedProc
-		userData:(void*) userData
-{
-	// Do super
-	if (self = [super init]) {
-		// Store
-		self.contentsReplacedProc = contentsReplacedProc;
-		self.userData = userData;
-	}
-
-	return self;
-}
-
 // MARK: NSPasteboardTypeOwner methods
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -61,8 +45,10 @@ static	SError							sUnableToSetDataError(CString(OSSTR("CClipboard")), 1,
 //----------------------------------------------------------------------------------------------------------------------
 - (void) pasteboardChangedOwner:(NSPasteboard*) pasteboard
 {
-	// Call proc
-	self.contentsReplacedProc(self.userData);
+	// Check if have proc
+	if (self.contentsReplacedProc != nil)
+		// Call proc
+		self.contentsReplacedProc(self.userData);
 
 	// No longer needed
 	[sClipboardOwners removeObject:self];
@@ -84,9 +70,7 @@ OV<SError> CClipboard::set(const CString& type, const CData& data, ContentsRepla
 	// Setup
 	NSPasteboard*		pasteboard = NSPasteboard.generalPasteboard;
 	NSString*			typeString = (__bridge NSString*) type.getOSString();
-	ClipboardOwner*		owner =
-								[[ClipboardOwner alloc] initWithContentsReplacedProc:contentsReplacedProc
-										userData:userData];
+	ClipboardOwner*		owner = [[ClipboardOwner alloc] init];
 
 	// Set
 	[pasteboard declareTypes:@[typeString] owner:owner];
@@ -94,8 +78,16 @@ OV<SError> CClipboard::set(const CString& type, const CData& data, ContentsRepla
 	// Add owner
 	[sClipboardOwners addObject:owner];
 
-	return [pasteboard setData:(__bridge NSData*) *CCoreFoundation::dataRefFrom(data) forType:typeString] ?
-			OV<SError>() : OV<SError>(sUnableToSetDataError);
+	// Set the data
+	if (![pasteboard setData:(__bridge NSData*) *CCoreFoundation::dataRefFrom(data) forType:typeString])
+		// Error
+		return OV<SError>(sUnableToSetDataError);
+
+	// Store proc
+	owner.contentsReplacedProc = contentsReplacedProc;
+	owner.userData = userData;
+
+	return OV<SError>();
 }
 
 //----------------------------------------------------------------------------------------------------------------------
