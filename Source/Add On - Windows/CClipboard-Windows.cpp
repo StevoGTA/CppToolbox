@@ -88,13 +88,13 @@ OV<SError> CClipboard::set(const CString& type, const CData& data, ContentsRepla
 	// Set.  Emptying the clipboard notifies the previous owner, which may be us for an earlier set().
 	::EmptyClipboard();
 
-	// Store new proc
-	sContentsReplacedProc = contentsReplacedProc;
-	sContentsReplacedProcUserData = userData;
-
 	// Set the data
 	OV<SError>	error;
-	if (::SetClipboardData(format, global) == NULL) {
+	if (::SetClipboardData(format, global) != NULL) {
+		// Store new proc
+		sContentsReplacedProc = contentsReplacedProc;
+		sContentsReplacedProcUserData = userData;
+	} else {
 		// Error
 		error.setValue(SErrorFromWindowsGetLastError());
 		::GlobalFree(global);
