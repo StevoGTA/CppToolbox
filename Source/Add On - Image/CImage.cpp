@@ -596,7 +596,7 @@ TVResult<CBitmap> sDecodeBMPData(const CData& data)
 	return TVResult<CBitmap>(bitmap);
 }
 
-// Silence warning C4611 for the JPEG decoding function
+// Silence warning C4611 for the JPEG decoding and encoding functions
 #if defined(TARGET_OS_WINDOWS)
 	#pragma warning(push)
 	#pragma warning(disable: 4611)
@@ -669,10 +669,6 @@ TVResult<CBitmap> sDecodeJPEGData(const CData& data)
 
 	return TVResult<CBitmap>(bitmap);
 }
-
-#if defined(TARGET_OS_WINDOWS)
-	#pragma warning(pop)
-#endif
 
 //----------------------------------------------------------------------------------------------------------------------
 TVResult<CData> sEncodeJPEGData(const CBitmap& bitmap)
@@ -751,6 +747,10 @@ TVResult<CData> sEncodeJPEGData(const CBitmap& bitmap)
 
 	return TVResult<CData>(data);
 }
+
+#if defined(TARGET_OS_WINDOWS)
+	#pragma warning(pop)
+#endif
 
 //----------------------------------------------------------------------------------------------------------------------
 void sJPEGDestinationInit(j_compress_ptr jpegInfoPtr)
