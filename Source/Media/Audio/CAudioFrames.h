@@ -134,6 +134,7 @@ class CAudioFrames {
 
 				// Instance methods
 		UInt32	getAllocatedFrameCount() const;
+		UInt32	getAvailableFrameCount() const;
 		UInt32	getCurrentFrameCount() const;
 
 		Info	getReadInfo() const;

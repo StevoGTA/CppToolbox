@@ -487,7 +487,7 @@ TVResult<SAudio::ProcessingFormat> CMediaEngine::connect(const I<CAudioProcessor
 	error = currentAudioProcessor->connectInput(audioProcessorSource, currentAudioProcessingFormat);
 	ReturnValueIfError(error, TVResult<SAudio::ProcessingFormat>(*error));
 
-	return TVResult<SAudio::ProcessingFormat>(audioProcessingFormats.mSourceAudioProcessingFormat);
+	return TVResult<SAudio::ProcessingFormat>(audioProcessingFormats.mDestinationAudioProcessingFormat);
 }
 
 //----------------------------------------------------------------------------------------------------------------------

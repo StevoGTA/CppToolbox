@@ -196,7 +196,7 @@ TVResult<CAudioProcessor::SourceInfo> CSecretRabbitCodeAudioConverter::performIn
 					mOutputAudioProcessingFormat->getSampleRate() /
 							mInternals->mInputAudioProcessingFormat->getSampleRate();
 	UInt32	frameCount =
-					src_callback_read(mInternals->mSRCState, srcRatio, audioFrames.getAllocatedFrameCount(),
+					src_callback_read(mInternals->mSRCState, srcRatio, audioFrames.getAvailableFrameCount(),
 							(float*) audioFrames.getWriteInfo().getSegment(0));
 	if (frameCount == 0)
 		// No frames

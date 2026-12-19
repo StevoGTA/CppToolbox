@@ -752,6 +752,7 @@ TVResult<UInt32> CMediaFoundationServices::completeWrite(IMFSample* sample, UInt
 		// Copy
 		UInt32				copyByteCount = mediaBufferByteCount - copyByteOffset;
 		CAudioFrames::Info	writeInfo = audioFrames.getWriteInfo();
+		AssertFailIf(copyByteCount > (writeInfo.getFrameCount() * audioProcessingFormat.getBytesPerFrame()));
 		::memcpy(writeInfo.getSegment(0), mediaBufferBytePtr + copyByteOffset, copyByteCount);
 
 		// Complete write

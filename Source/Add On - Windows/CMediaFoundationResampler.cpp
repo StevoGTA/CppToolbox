@@ -188,11 +188,11 @@ TVResult<CAudioProcessor::SourceInfo> CMediaFoundationResampler::performInto(CAu
 
 	// Fill audio frames as much as we can
 	UInt32	startFrameCount = audioFrames.getCurrentFrameCount();
-	while (audioFrames.getCurrentFrameCount() < audioFrames.getAllocatedFrameCount()) {
+	while (audioFrames.getAvailableFrameCount() > 0) {
 		// Create output sample
 		TCIResult<IMFSample>	sample =
 										CMediaFoundationServices::createSample(
-												audioFrames.getAllocatedFrameCount() *
+												audioFrames.getAvailableFrameCount() *
 														mOutputAudioProcessingFormat->getBytesPerFrame());
 		ReturnValueIfResultError(sample, TVResult<SourceInfo>(sample.getError()));
 

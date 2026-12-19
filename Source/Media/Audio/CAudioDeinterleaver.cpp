@@ -175,12 +175,12 @@ TVResult<CAudioProcessor::SourceInfo> CAudioDeinterleaver::performInto(CAudioFra
 {
 	// Setup
 	if (!mInternals->mInputAudioFrames.hasInstance() ||
-			(mInternals->mInputAudioFrames->getAllocatedFrameCount() != audioFrames.getAllocatedFrameCount()))
+			(mInternals->mInputAudioFrames->getAllocatedFrameCount() != audioFrames.getAvailableFrameCount()))
 		// Create Audio Data
 		mInternals->mInputAudioFrames =
 				OI<CAudioFrames>(
 						new CAudioFrames(mInternals->mInputAudioProcessingFormat->getBytesPerFrame(),
-								audioFrames.getAllocatedFrameCount()));
+								audioFrames.getAvailableFrameCount()));
 	else
 		// Reset existing Audio Data
 		mInternals->mInputAudioFrames->reset();

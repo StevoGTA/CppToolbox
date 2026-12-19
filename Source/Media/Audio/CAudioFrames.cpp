@@ -271,6 +271,13 @@ CAudioFrames::~CAudioFrames()
 UInt32 CAudioFrames::getAllocatedFrameCount() const
 //----------------------------------------------------------------------------------------------------------------------
 {
+	return mInternals->mAllocatedFrameCount;
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+UInt32 CAudioFrames::getAvailableFrameCount() const
+//----------------------------------------------------------------------------------------------------------------------
+{
 	return mInternals->mAllocatedFrameCount - mInternals->mCurrentFrameCount;
 }
 

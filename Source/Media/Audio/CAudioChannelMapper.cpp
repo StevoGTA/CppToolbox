@@ -201,21 +201,21 @@ TVResult<CAudioProcessor::SourceInfo> CAudioChannelMapper::performInto(CAudioFra
 {
 	// Setup
 	if (!mInternals->mInputAudioFrames.hasInstance() ||
-			(mInternals->mInputAudioFrames->getAllocatedFrameCount() != audioFrames.getAllocatedFrameCount())) {
+			(mInternals->mInputAudioFrames->getAllocatedFrameCount() != audioFrames.getAvailableFrameCount())) {
 		// Create Audio Data
 		if (mInternals->mInputAudioProcessingFormat->getIsInterleaved())
 			// Interleaved
 			mInternals->mInputAudioFrames =
 					OI<CAudioFrames>(
 							new CAudioFrames(mInternals->mInputAudioProcessingFormat->getBytesPerFrame(),
-									audioFrames.getAllocatedFrameCount()));
+									audioFrames.getAvailableFrameCount()));
 		else
 			// Non-interleaved
 			mInternals->mInputAudioFrames =
 					OI<CAudioFrames>(
 							new CAudioFrames(mInternals->mInputAudioProcessingFormat->getChannelMap().getChannelCount(),
 									mInternals->mInputAudioProcessingFormat->getBits() / 8,
-									audioFrames.getAllocatedFrameCount()));
+									audioFrames.getAvailableFrameCount()));
 	} else
 		// Reset existing Audio Data
 		mInternals->mInputAudioFrames->reset();
