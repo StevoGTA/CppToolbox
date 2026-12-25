@@ -491,6 +491,78 @@ bool CString::isValidEmailAddress() const
 }
 
 //----------------------------------------------------------------------------------------------------------------------
+bool CString::isValidURL() const
+//----------------------------------------------------------------------------------------------------------------------
+{
+	// Check if empty
+	if (isEmpty())
+		// Empty
+		return false;
+
+	// A URL (RFC 3986 URI reference) contains only letters, digits, the unreserved and reserved punctuation, and "%"
+	//	followed by two hexadecimal digits
+	TBuffer<UTF32Char>	characters = getUTF32Chars();
+	for (UInt64 i = 0; i < characters.getCount(); i++) {
+		// Check character
+		UTF32Char	character = characters[i];
+		if (((character >= 'A') && (character <= 'Z')) || ((character >= 'a') && (character <= 'z')) ||
+				((character >= '0') && (character <= '9')))
+			// Letter or digit
+			continue;
+
+		switch (character) {
+			case '-':
+			case '.':
+			case '_':
+			case '~':
+				// Unreserved
+				break;
+
+			case ':':
+			case '/':
+			case '?':
+			case '#':
+			case '[':
+			case ']':
+			case '@':
+			case '!':
+			case '$':
+			case '&':
+			case '\'':
+			case '(':
+			case ')':
+			case '*':
+			case '+':
+			case ',':
+			case ';':
+			case '=':
+				// Reserved
+				break;
+
+			case '%':
+				// Must be followed by two hexadecimal digits
+				for (UInt64 j = i + 1; j <= i + 2; j++) {
+					// Check hexadecimal digit
+					if ((j >= characters.getCount()) ||
+							!(((characters[j] >= '0') && (characters[j] <= '9')) ||
+									((characters[j] >= 'A') && (characters[j] <= 'F')) ||
+									((characters[j] >= 'a') && (characters[j] <= 'f'))))
+						// Not a percent-encoded octet
+						return false;
+				}
+				i += 2;
+				break;
+
+			default:
+				// Not allowed in a URL
+				return false;
+		}
+	}
+
+	return true;
+}
+
+//----------------------------------------------------------------------------------------------------------------------
 CString CString::percentEncodedForURLQuery(bool encodePlusCharacter) const
 //----------------------------------------------------------------------------------------------------------------------
 {

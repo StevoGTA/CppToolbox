@@ -343,6 +343,7 @@ class CString : public CHashable {
 							CString				percentEncodedForURLQuery(bool encodePlusCharacter = false) const;
 
 							bool				isValidEmailAddress() const;
+							bool				isValidURL() const;
 							CString				getCommonPrefix(const CString& other) const;
 
 							TArray<CString>		components(const CString& separator, bool includeEmptyComponents = true)
