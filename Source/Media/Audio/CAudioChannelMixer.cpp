@@ -15,11 +15,11 @@
 CAudioChannelMixer::Matrix CAudioChannelMixer::Matrix::getMatrixForMono(UInt8 inputChannelCount)
 //----------------------------------------------------------------------------------------------------------------------
 {
-	// Sum every channel
+	// Sum every channel at -3dB
 	TBuffer<Float32>	gains(inputChannelCount);
 	for (UInt8 i = 0; i < inputChannelCount; i++)
 		// Add channel
-		gains[i] = 1.0;
+		gains[i] = 0.70710678f;
 
 	return Matrix(inputChannelCount, 1, gains);
 }
